@@ -47,7 +47,7 @@ tox-gh-actions = "^3.5.0"
 mypy = "^2.4.1"
 types-aiofiles = "25.1.0.20261107"  # no semantic versioning
 types-python-dateutil = "2.9.0.20261104"
-types-pytz = "2026.6.0.20261031"
+types-pytz = "2026.6.0.20261122"
 
 [tool.mypy]
 mypy_path = "src"

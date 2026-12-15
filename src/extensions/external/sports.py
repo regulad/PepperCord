@@ -18,6 +18,7 @@ from discord.ext.commands import Cog, hybrid_group, parameter
 from utils.bots.bot import CustomBot
 from utils.bots.context import CustomContext
 from utils.commands import UserFacingError
+from utils.consts import USER_AGENT
 from utils.sports import (
     CREDIT_EMOJI,
     RESULT_SPORTS,
@@ -33,8 +34,6 @@ from utils.sports import (
 from utils.sports_watch import LeagueWatcher
 
 logger = getLogger(__name__)
-
-USER_AGENT = "PepperCord/10.0 (+https://github.com/regulad/PepperCord)"
 
 CACHE_SECONDS = 30
 """How long a scoreboard fetched for a command is reused, as when autocompleting a game. ESPN caches its own for 10."""

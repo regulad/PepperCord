@@ -28,6 +28,7 @@ pytz = "2026.6"  # has stubs
 discord-ext-voice-recv = {git = "https://github.com/rdphillips7/discord-ext-voice-recv", rev = "ddd28601fe556f585b869e215f29c8236b95f88f"}  # track https://github.com/imayhaveborkedit/discord-ext-voice-recv/pull/54
 aiorwlock = "^1.5.0"
 sentry-sdk = "^2.73.0"
+pydantic = "^2.14.3"  # follows SemVer: its version policy promises no breaking changes in V2 minor releases (checked 2026-12-15)
 
 [tool.poetry.group.dev.dependencies]
 pre-commit = "^4.7.0"

@@ -100,6 +100,12 @@ Pull requests (Dependabot's) must pass `lint`, `type`, `test`, `image (linux/amd
 
 - Tracks up to 90 minutes download before they play, because the older stream-only player sometimes dropped streams a few minutes in. Longer tracks and livestreams stream, a path untested since 8a12308; [#151](https://github.com/regulad/PepperCord/issues/151) tracks it.
 
+### Archipelago
+
+- Never request archipelago.gg's `/room/<id>`: opening a room's page starts a sleeping room again, so the bot would keep every room it follows hosted. `utils/archipelago.py` reads only `/api/...` and `/sphere_tracker/...`, and `test_client_never_opens_a_rooms_page` checks it.
+- The site saves a room's state at most once a minute and caches its tracker for a minute, so `RoomWatcher` reads each awake room once a minute and asks a sleeping one every five minutes whether it has woken.
+- Discord previews a link in a message's text by fetching it, which opens a room's page as a visit would. Write a room's link in message text with `room_link`, which wraps it in `<>` so that Discord doesn't preview it. A link in an embed isn't previewed.
+
 ### Shared code
 
 - Remove code in `src/utils` that nothing uses, but keep coherent APIs, such as `PCDocument`'s methods and `safe_*` readers and the predicate and decorator pairs in `utils/checks`, and ask before removing a public method. vulture finds candidates but counts an `__all__` entry as a use, so also check for names referenced only from `__all__` or from other dead code.

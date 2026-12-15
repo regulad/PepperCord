@@ -4,8 +4,10 @@ The limits are Discord's, from https://docs.discord.com/developers/resources/mes
 and the ``content`` and ``embeds`` parameters of Create Message.
 """
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from typing import Final
+
+from discord import Embed
 
 EMBED_TITLE: Final = 256
 EMBED_DESCRIPTION: Final = 4096
@@ -42,6 +44,25 @@ def join_lines(lines: Sequence[str], limit: int, more: str = "…and {} more.") 
     return truncate("\n".join(kept), limit)
 
 
+def batched(embeds: Iterable[Embed], reserve: int = 0) -> list[list[Embed]]:
+    """The embeds, in order, in as few messages as Discord takes them, leaving ``reserve`` characters free in each
+    message, as for a footer to add to its last embed."""
+    batches: list[list[Embed]] = []
+    size = 0
+    for embed in embeds:
+        length = len(embed)
+        if (
+            not batches
+            or len(batches[-1]) == MESSAGE_EMBEDS
+            or size + length + reserve > MESSAGE_EMBED_CHARACTERS
+        ):
+            batches.append([])
+            size = 0
+        batches[-1].append(embed)
+        size += length
+    return batches
+
+
 __all__ = [
     "EMBED_AUTHOR_NAME",
     "EMBED_DESCRIPTION",
@@ -53,6 +74,7 @@ __all__ = [
     "MESSAGE_CONTENT",
     "MESSAGE_EMBEDS",
     "MESSAGE_EMBED_CHARACTERS",
+    "batched",
     "join_lines",
     "truncate",
 ]

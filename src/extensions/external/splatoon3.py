@@ -53,6 +53,7 @@ from discord.utils import format_dt, MISSING
 
 from utils.bots.bot import CustomBot
 from utils.bots.context import CustomContext
+from utils.embeds import EMBED_FIELD_VALUE
 from utils.markdown_tools import bold
 from utils.splatoon import (
     ScheduleView,
@@ -534,11 +535,11 @@ class Splatoon3Watch:
             value="\n".join(
                 f"{format_dt(period.start_time, 'f')} to {format_dt(period.end_time, 't')}"
                 for period in periods
-            )[:1024],
+            )[:EMBED_FIELD_VALUE],
             inline=False,
         ).add_field(
             name="Rules",
-            value=info.regulation.replace("<br />", "\n")[:1024],
+            value=info.regulation.replace("<br />", "\n")[:EMBED_FIELD_VALUE],
             inline=False,
         )
         return Rendered(f"A new Challenge is coming: {info.name}.", embed, tuple(files))

@@ -30,7 +30,6 @@ from utils.sports import (
     game_message,
     game_updates,
     joined_update,
-    join_lines,
     needs_summary,
     news_embed,
     ordinal,
@@ -566,17 +565,6 @@ def test_standings_and_news() -> None:
     embed = news_embed(news, None, "football/nfl")
     fits(embed)
     assert embed.description is not None and embed.description.count("](https://") == 3
-
-
-def test_join_lines() -> None:
-    assert join_lines(["a", "b"], 100) == "a\nb"
-    lines = [f"line {i}" for i in range(100)]
-    joined = join_lines(lines, 60)
-    assert len(joined) <= 60
-    assert joined.endswith("more.")
-    kept = joined.splitlines()[:-1]
-    assert kept == lines[: len(kept)]
-    assert joined.splitlines()[-1] == f"…and {100 - len(kept)} more."
 
 
 def test_ordinal() -> None:

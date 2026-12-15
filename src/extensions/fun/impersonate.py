@@ -7,6 +7,7 @@ from discord.ext.commands import hybrid_command, guild_only
 from utils.bots.bot import CustomBot
 from utils.bots.context import CustomContext
 from utils.commands import UserFacingError
+from utils.embeds import MESSAGE_CONTENT
 from utils.webhook import get_or_create_namespaced_webhook, impersonate as send_as
 
 # Discord's error codes for a form it refuses (here, a webhook name containing "discord" or "clyde") and for a channel
@@ -31,7 +32,7 @@ class Impersonate(commands.Cog):
         ctx: CustomContext,
         member: discord.Member,
         *,
-        message: commands.Range[str, 1, 2000],
+        message: commands.Range[str, 1, MESSAGE_CONTENT],
     ) -> None:
         """Sends a message under another member's name and avatar."""
         # A webhook belongs to a channel, so a thread's messages go through its parent's webhook.

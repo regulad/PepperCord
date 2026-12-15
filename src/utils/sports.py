@@ -5,7 +5,7 @@ Everything here works on aioespn's models and makes no requests: the cog decides
 """
 
 import re
-from collections.abc import Iterable, Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Final
@@ -31,6 +31,18 @@ from discord import Embed
 from discord.utils import format_dt
 
 from utils.commands import UserFacingError
+from utils.embeds import (
+    EMBED_AUTHOR_NAME,
+    EMBED_DESCRIPTION,
+    EMBED_FIELDS,
+    EMBED_FIELD_NAME,
+    EMBED_FIELD_VALUE,
+    EMBED_FOOTER,
+    EMBED_TITLE,
+    MESSAGE_CONTENT,
+    join_lines,
+    truncate,
+)
 
 ESPN_RED: Final = 0xCC0000
 CREDIT: Final = "Data from ESPN"
@@ -153,27 +165,6 @@ def ordinal(number: int) -> str:
     if 10 <= number % 100 <= 20:
         return f"{number}th"
     return f"{number}{ {1: 'st', 2: 'nd', 3: 'rd'}.get(number % 10, 'th') }"
-
-
-def truncate(text: str, limit: int) -> str:
-    return text if len(text) <= limit else text[: limit - 1] + "…"
-
-
-def join_lines(lines: Sequence[str], limit: int, more: str = "…and {} more.") -> str:
-    """As many of ``lines`` as fit in ``limit`` characters, and how many were left out."""
-    kept: list[str] = []
-    length = 0
-    for index, line in enumerate(lines):
-        left = len(lines) - index
-        needed = length + len(line) + (1 if kept else 0)
-        # Leave room to say how many lines were left out, unless this is the last.
-        reserve = len(more.format(left - 1)) + 1 if left > 1 else 0
-        if needed + reserve > limit:
-            kept.append(more.format(left))
-            break
-        kept.append(line)
-        length = needed
-    return truncate("\n".join(kept), limit)
 
 
 def team_colour(competitor: Competitor | None) -> int | None:
@@ -324,22 +315,22 @@ class GameUpdate:
             line = self.title
         if self.situation is not None:
             line += f"\n{self.situation}"
-        return truncate(line, 2000)
+        return truncate(line, MESSAGE_CONTENT)
 
     def embed(self) -> Embed:
         embed = Embed(
-            title=truncate(self.title, 256),
+            title=truncate(self.title, EMBED_TITLE),
             description=(
-                truncate(self.description, 4096)
+                truncate(self.description, EMBED_DESCRIPTION)
                 if self.description is not None
                 else None
             ),
             colour=self.colour if self.colour is not None else ESPN_RED,
         )
         if self.score is not None:
-            embed.add_field(name="Score", value=truncate(self.score, 1024))
+            embed.add_field(name="Score", value=truncate(self.score, EMBED_FIELD_VALUE))
         if self.when is not None:
-            embed.set_footer(text=truncate(self.when, 2048))
+            embed.set_footer(text=truncate(self.when, EMBED_FOOTER))
         return embed
 
 
@@ -1164,11 +1155,14 @@ def credit(embed: Embed, icon_url: str | None) -> Embed:
 
 def _base(title: str, league: League | None, colour: int | None = None) -> Embed:
     embed = Embed(
-        title=truncate(title, 256), colour=colour if colour is not None else ESPN_RED
+        title=truncate(title, EMBED_TITLE),
+        colour=colour if colour is not None else ESPN_RED,
     )
     if league is not None:
         embed.set_author(
-            name=truncate(league.name, 256), url=league.url, icon_url=league.logo_url
+            name=truncate(league.name, EMBED_AUTHOR_NAME),
+            url=league.url,
+            icon_url=league.logo_url,
         )
     return embed.set_footer(text=CREDIT)
 
@@ -1185,9 +1179,9 @@ def game_message(event: Event, league: League | None) -> Embed:
     if event.end_date is not None and event.end_date.date() != event.date.date():
         embed.add_field(name="Ends", value=format_dt(event.end_date, "D"))
     if venue := _venue(event):
-        embed.add_field(name="Venue", value=truncate(venue, 1024))
+        embed.add_field(name="Venue", value=truncate(venue, EMBED_FIELD_VALUE))
     if broadcast := _broadcast(event):
-        embed.add_field(name="Broadcast", value=truncate(broadcast, 1024))
+        embed.add_field(name="Broadcast", value=truncate(broadcast, EMBED_FIELD_VALUE))
     if sides is not None and league is not None and league.logo_url:
         embed.set_thumbnail(url=league.logo_url)
     return embed
@@ -1243,13 +1237,16 @@ def scoreboard_embed(
     )
     embed = _base(name, league)
     if scoreboard.week is not None and scoreboard.week.text:
-        embed.title = truncate(f"{name}: {scoreboard.week.text}", 256)
+        embed.title = truncate(f"{name}: {scoreboard.week.text}", EMBED_TITLE)
     elif scoreboard.day is not None:
         embed.title = truncate(
-            f"{name}: {scoreboard.day.date:%A, %B} {scoreboard.day.date.day}", 256
+            f"{name}: {scoreboard.day.date:%A, %B} {scoreboard.day.date.day}",
+            EMBED_TITLE,
         )
     lines = [_scoreboard_line(sport, event) for event in scoreboard.events]
-    embed.description = join_lines(lines, 4096) if lines else "No games are listed."
+    embed.description = (
+        join_lines(lines, EMBED_DESCRIPTION) if lines else "No games are listed."
+    )
     return embed
 
 
@@ -1293,9 +1290,11 @@ def game_embed(
             inline=False,
         )
         if venue := _venue(event):
-            embed.add_field(name="Venue", value=truncate(venue, 1024))
+            embed.add_field(name="Venue", value=truncate(venue, EMBED_FIELD_VALUE))
         if broadcast := _broadcast(event):
-            embed.add_field(name="Broadcast", value=truncate(broadcast, 1024))
+            embed.add_field(
+                name="Broadcast", value=truncate(broadcast, EMBED_FIELD_VALUE)
+            )
         return embed
 
     if sides is not None:
@@ -1303,17 +1302,22 @@ def game_embed(
             embed.add_field(name="Score", value=score, inline=False)
         if (table := line_score(event.competition, sport)) is not None:
             embed.add_field(
-                name="Line score", value=truncate(table, 1024), inline=False
+                name="Line score",
+                value=truncate(table, EMBED_FIELD_VALUE),
+                inline=False,
             )
         if scoring := _scoring(sport, league_slug, event, summary):
             # The latest plays, which are what fits.
             embed.add_field(
-                name="Scoring", value=join_lines(scoring[::-1], 1024), inline=False
+                name="Scoring",
+                value=join_lines(scoring[::-1], EMBED_FIELD_VALUE),
+                inline=False,
             )
     elif sport is Sport.GOLF:
         embed.add_field(
             name="Leaderboard",
-            value=join_lines(leaderboard(event.competition, 10), 1024) or "None yet.",
+            value=join_lines(leaderboard(event.competition, 10), EMBED_FIELD_VALUE)
+            or "None yet.",
         )
     else:
         results = [
@@ -1323,8 +1327,8 @@ def game_embed(
         ]
         for update in results[-10:]:
             embed.add_field(
-                name=truncate(update.title, 256),
-                value=truncate(update.description or "-", 1024),
+                name=truncate(update.title, EMBED_FIELD_NAME),
+                value=truncate(update.description or "-", EMBED_FIELD_VALUE),
                 inline=False,
             )
         if not results:
@@ -1389,14 +1393,14 @@ def standings_embed(standings: Standings, league: League | None, key: str) -> Em
         return embed
     length = len(embed.title or "") + len(CREDIT)
     shown = 0
-    for group in tables[:25]:
+    for group in tables[:EMBED_FIELDS]:
         lines = [
             f"{index}. {entry.display_name}"
             + (f" · {record}" if (record := _standing(entry)) else "")
             for index, entry in enumerate(_sorted_entries(group.entries), start=1)
         ]
-        name = truncate(group.name or group.short_name or "Standings", 256)
-        value = join_lines(lines, 1024) or "No teams."
+        name = truncate(group.name or group.short_name or "Standings", EMBED_FIELD_NAME)
+        value = join_lines(lines, EMBED_FIELD_VALUE) or "No teams."
         if length + len(name) + len(value) > 5800:
             break
         embed.add_field(name=name, value=value, inline=False)
@@ -1422,7 +1426,7 @@ def news_embed(news: News, league: League | None, key: str) -> Embed:
         lines.append(
             headline + (f"\n{article.description}" if article.description else "")
         )
-    embed.description = join_lines(lines, 4096) if lines else "No news."
+    embed.description = join_lines(lines, EMBED_DESCRIPTION) if lines else "No news."
     return embed
 
 
@@ -1458,7 +1462,6 @@ __all__ = [
     "game_embed",
     "game_message",
     "game_updates",
-    "join_lines",
     "joined_update",
     "leaderboard",
     "line_score",
@@ -1474,5 +1477,4 @@ __all__ = [
     "starts",
     "team_colour",
     "thread_name",
-    "truncate",
 ]

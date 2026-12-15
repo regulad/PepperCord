@@ -222,8 +222,8 @@ class Archipelago(Cog):
         self, ctx: CustomContext, slot: str | None = None, room: str | None = None
     ) -> None:
         """
-        See who an Archipelago room is waiting on: the hinted progression items in each world, and how far each got.
-        Data from archipelago.gg.
+        See who an Archipelago room is waiting on, and how far each world has got.
+        Lists the hinted progression items waiting in each world. Data from archipelago.gg.
         """
         room_id = await self.room_of(ctx, room)
         async with ctx.typing():

@@ -34,7 +34,7 @@ pydantic = "^2.14.3"  # follows SemVer: its version policy promises no breaking 
 pre-commit = "^4.7.0"
 tox = "^4.67.13"
 poetry = "2.5.2"  # Pinned in .pre-commit-config.yaml; the Dockerfile installs the version pinned here
-black = "26.10.1"  # Pinned in .pre-commit-config.yaml
+black = "26.12.0"  # Pinned in .pre-commit-config.yaml
 pytest = "^9.2.0"
 pytest-asyncio = "^1.5.0"
 

@@ -2247,14 +2247,14 @@ files = [
 
 [[package]]
 name = "mcstatus"
-version = "14.2.0"
+version = "15.0.1"
 description = "A library to query Minecraft Servers for their status and capabilities."
 optional = false
-python-versions = ">=3.10"
+python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "mcstatus-14.2.0-py3-none-any.whl", hash = "sha256:6099f9d6ae5c68eb5230cd3063b0888ea1ba4e9ae17189bf4c0f919c1ff673d1"},
-    {file = "mcstatus-14.2.0.tar.gz", hash = "sha256:ab1a3145dc6b22b8051ea087a87e5b26cf91abfb8e1808539a2526bbfaaa0167"},
+    {file = "mcstatus-15.0.1-py3-none-any.whl", hash = "sha256:603c8262a5a7ae8c8ab21f85e6172682661b4bbe25f65973c8719516232d4d4c"},
+    {file = "mcstatus-15.0.1.tar.gz", hash = "sha256:6a8a0d5104699cc1048a52b1b05d1e3fe078aee793494c6c31e55d18eb0b920c"},
 ]
 
 [package.dependencies]
@@ -4857,4 +4857,4 @@ files = [
 [metadata]
 lock-version = "2.1"
 python-versions = "~3.15.2"
-content-hash = "996e6a2b87ef1a05f7fe205843e32509235c48e41d9d2abea6ded74667214d68"
+content-hash = "74c6b66469dfad8c06ea5c11bc79aaa96b16c6261c2eb2348707f4c95e412d9c"

@@ -53,6 +53,7 @@ def ytdl_cookie_file() -> str | None:
     path = os.environ.get(YTDL_COOKIES_VARIABLE)
     if not path:
         return None
+    path = os.path.expanduser(path)  # ~/.local/state/yt-dlp is the same on every OS
     try:
         YoutubeDLCookieJar(path).load(ignore_discard=True, ignore_expires=True)
     except OSError as error:  # http.cookiejar.LoadError is one

@@ -60,6 +60,20 @@ def test_a_cookie_file_is_read_by_yt_dlp(
     assert [cookie.name for cookie in YoutubeDL(params).cookiejar] == ["session"]
 
 
+def test_the_home_directory_can_be_written_as_a_tilde(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "cookies.txt").write_text(NETSCAPE_COOKIES)
+    monkeypatch.setenv("HOME", str(tmp_path))  # where ~ is on Linux
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # and on Windows
+    monkeypatch.setenv(YTDL_COOKIES_VARIABLE, "~/cookies.txt")
+
+    cookie_file = ytdl_cookie_file()
+
+    assert cookie_file is not None
+    assert Path(cookie_file) == tmp_path / "cookies.txt"
+
+
 @pytest.mark.parametrize(
     "contents",
     [

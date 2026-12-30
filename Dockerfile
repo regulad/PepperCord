@@ -40,7 +40,7 @@ ADD https://github.com/Brainicism/bgutil-ytdlp-pot-provider/archive/${BGUTIL_COM
 WORKDIR /opt/pot-provider
 RUN tar -xzf /tmp/source.tar.gz --strip-components=2 --wildcards '*/server' \
   && tar -xzf /tmp/source.tar.gz --strip-components=1 --wildcards --no-wildcards-match-slash '*/LICENSE' \
-  && node -e 'const { version } = require("./package.json"); if (version !== process.env.BGUTIL_VERSION) { console.error(`BGUTIL_COMMIT is the server ${version}, not ${process.env.BGUTIL_VERSION}.`); process.exit(1); }'
+  && node -e 'const { version } = require("./package.json"); if (version !== process.env.BGUTIL_VERSION) { console.error("BGUTIL_COMMIT is the server " + version + ", not " + process.env.BGUTIL_VERSION + "."); process.exit(1); }'
 RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund
 ENV DENO_DIR=/opt/pot-provider/.deno DENO_NO_PROMPT=1 DENO_NO_UPDATE_CHECK=1
 RUN deno cache --frozen src/main.ts

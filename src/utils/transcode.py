@@ -1,5 +1,6 @@
 """
-Re-encode a downloaded video or sound with ffmpeg so that it fits under a size limit, such as a server's upload limit.
+Re-encode a downloaded video or sound with ffmpeg so that it fits under a size limit, such as a server's upload limit,
+and plays in Discord (AGENTS.md, "Video for Discord").
 
 A downloaded file is from anywhere, so ffmpeg and ffprobe read it only as a plain media file (never as a playlist or a
 concatenation, which can name other files), from the file protocol alone, and with an environment that holds no
@@ -26,6 +27,8 @@ SIZE_MARGIN = 0.95
 MIN_VIDEO_KBPS = 80
 MIN_AUDIO_KBPS = 32
 MAX_AUDIO_KBPS = 128
+# Video in an MP4 that Discord's iOS app doesn't play: VP9 as Parker found, and AV1, which many iPhones can't decode.
+UNPLAYABLE_IN_MP4 = frozenset({"vp9", "av1"})
 # The tallest picture worth keeping at each video bitrate: (below this many kbit/s, this many lines).
 HEIGHTS = ((300, 240), (700, 360), (1500, 480), (3000, 720), (float("inf"), 1080))
 # How long one ffmpeg run may take.
@@ -45,6 +48,13 @@ class Media:
     duration: float
     has_video: bool
     has_audio: bool
+    video_codec: str = ""
+    pixel_format: str = ""
+    is_mp4: bool = False
+
+    @property
+    def plays_in_discord(self) -> bool:
+        return not (self.is_mp4 and self.video_codec in UNPLAYABLE_IN_MP4)
 
 
 @dataclass(frozen=True)
@@ -88,9 +98,13 @@ async def _run(path: str, timeout: float, *command: str) -> bytes:
     environment = {
         name: os.environ[name] for name in ("PATH", "SystemRoot") if name in os.environ
     }
-    process = await asyncio.create_subprocess_exec(
-        *command, stdin=DEVNULL, stdout=PIPE, stderr=PIPE, env=environment
-    )
+    try:
+        process = await asyncio.create_subprocess_exec(
+            *command, stdin=DEVNULL, stdout=PIPE, stderr=PIPE, env=environment
+        )
+    except FileNotFoundError:
+        logger.error("%s isn't installed", command[0])
+        raise CannotShrink("ffmpeg isn't installed") from None
     try:
         async with asyncio.timeout(timeout):
             output, errors = await process.communicate()
@@ -124,7 +138,7 @@ async def probe(path: str) -> Media:
         "-protocol_whitelist",
         "file",
         "-show_entries",
-        "format=duration,format_name:stream=codec_type:stream_disposition=attached_pic",
+        "format=duration,format_name:stream=codec_type,codec_name,pix_fmt:stream_disposition=attached_pic",
         "-of",
         "json",
         path,
@@ -135,16 +149,33 @@ async def probe(path: str) -> Media:
     if not MEDIA_FORMATS.intersection(names):
         raise CannotShrink("it isn't a video or sound file")
     streams = report.get("streams", [])
+    # A sound file's cover art is a video stream too.
+    pictures = [
+        stream
+        for stream in streams
+        if stream.get("codec_type") == "video"
+        and not stream.get("disposition", {}).get("attached_pic")
+    ]
+    picture = pictures[0] if pictures else {}
     return Media(
         duration=float(container.get("duration", 0)),
-        # A sound file's cover art is a video stream too.
-        has_video=any(
-            stream.get("codec_type") == "video"
-            and not stream.get("disposition", {}).get("attached_pic")
-            for stream in streams
-        ),
+        has_video=bool(pictures),
         has_audio=any(stream.get("codec_type") == "audio" for stream in streams),
+        video_codec=str(picture.get("codec_name", "")),
+        pixel_format=str(picture.get("pix_fmt", "")),
+        is_mp4="mp4" in names,
     )
+
+
+async def _repackage(path: str) -> str:
+    """PATH's picture as it is, and its sound as Opus, in a WebM beside it."""
+    output = splitext(path)[0] + ".fit.webm"
+    command = ["ffmpeg", "-nostdin", "-y", "-v", "error"]
+    command += ["-protocol_whitelist", "file", "-i", path]
+    command += ["-map", "0:V:0", "-map", "0:a:0?", "-c:v", "copy"]
+    command += ["-c:a", "libopus", "-ac", "2", "-b:a", f"{MAX_AUDIO_KBPS}k", output]
+    await _run(path, ENCODE_TIMEOUT, *command)
+    return output
 
 
 async def _encode(path: str, plan: Plan) -> str:
@@ -182,15 +213,12 @@ async def _encode(path: str, plan: Plan) -> str:
     return output
 
 
-async def shrink_to_fit(path: str, limit: int) -> str:
-    """
-    PATH if it already takes at most LIMIT bytes, else a re-encoded copy beside it that does, or CannotShrink.
-
-    A video becomes VP9 and Opus in WebM, and sound alone AAC in M4A.
-    """
-    if getsize(path) <= limit:
-        return path
-    plan = plan_encode(await probe(path), limit)
+async def _encode_to_fit(path: str, media: Media, limit: int, target: int) -> str:
+    """A copy of PATH encoded for TARGET bytes (for LIMIT, if TARGET is too few to aim at), at most LIMIT."""
+    try:
+        plan = plan_encode(media, target)
+    except CannotShrink:
+        plan = plan_encode(media, limit)
     async with _encoding:
         # A second try at a lower bitrate, for an encoder that overshot the first.
         for _ in range(2):
@@ -202,4 +230,31 @@ async def shrink_to_fit(path: str, limit: int) -> str:
     raise CannotShrink("it stayed too large after re-encoding")
 
 
-__all__ = ("CannotShrink", "Media", "Plan", "plan_encode", "probe", "shrink_to_fit")
+async def fit_for_discord(path: str, limit: int) -> str:
+    """
+    PATH, if it takes at most LIMIT bytes and Discord plays it, else a copy beside it that does both.
+
+    A video becomes VP9 and Opus in WebM, and sound alone AAC in M4A. A VP9 video that only sits in the wrong container
+    keeps its picture as it is. A file that doesn't fit and can't be made to raises CannotShrink; one that fits and
+    can't be converted, or isn't a video or a sound at all, is returned as it is.
+    """
+    size = getsize(path)
+    if size > limit:
+        return await _encode_to_fit(path, await probe(path), limit, limit)
+
+    try:
+        media = await probe(path)
+        if media.plays_in_discord:
+            return path
+        if media.video_codec == "vp9" and media.pixel_format == "yuv420p":
+            repackaged = await _repackage(path)
+            if getsize(repackaged) <= limit:
+                return repackaged
+        # Somewhat more than it took, so that the second encoding costs little of the picture.
+        return await _encode_to_fit(path, media, limit, min(limit, size * 3 // 2))
+    except CannotShrink as problem:
+        logger.info("Sending a file that fits as it was downloaded: %s", problem)
+        return path
+
+
+__all__ = ("CannotShrink", "Media", "Plan", "plan_encode", "probe", "fit_for_discord")

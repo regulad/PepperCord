@@ -1,7 +1,7 @@
 import os
 from functools import partial
 from os import sep
-from os.path import splitext
+from os.path import getsize, splitext
 from typing import Mapping, cast
 
 from aiofiles.tempfile import TemporaryDirectory
@@ -26,7 +26,7 @@ from utils.sources.common import (
     with_ytdl_cookies,
     ytdl_session,
 )
-from utils.transcode import CannotShrink, shrink_to_fit
+from utils.transcode import CannotShrink, fit_for_discord
 from utils.validators import str_is_url
 
 
@@ -158,18 +158,22 @@ class YoutubeDLCog(Cog, name="YoutubeDL"):
                     )
                     return
 
-                # yt-dlp can't always tell a file's size beforehand, so what came out too large is re-encoded here.
+                # yt-dlp can't always tell a file's size beforehand, and some sites serve video that iOS can't play, so what
+                # came out too large or unplayable is re-encoded here.
                 discord_files: list[File] = []
                 problems: list[str] = []
                 shrunk = False
+                converted = False
                 for file in downloaded:
                     path = tempdir + sep + file
+                    too_large = getsize(path) > filesize_max_bytes
                     try:
-                        fitted = await shrink_to_fit(path, filesize_max_bytes)
+                        fitted = await fit_for_discord(path, filesize_max_bytes)
                     except CannotShrink as problem:
                         problems.append(str(problem))
                         continue
-                    shrunk = shrunk or fitted != path
+                    shrunk = shrunk or (too_large and fitted != path)
+                    converted = converted or (not too_large and fitted != path)
                     name = splitext(file)[0] + splitext(fitted)[1]
                     discord_files.append(File(fp=fitted, filename=name))
 
@@ -182,6 +186,8 @@ class YoutubeDLCog(Cog, name="YoutubeDL"):
                 notes: list[str] = []
                 if shrunk:
                     notes.append("Re-encoded to fit this server's upload limit.")
+                if converted:
+                    notes.append("Converted so it plays on phones too.")
                 if problems:
                     notes.append("Some files couldn't be made to fit.")
 

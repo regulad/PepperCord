@@ -51,3 +51,12 @@ repos:
         entry: python .github/tools/check_version.py
         files: ^(pyproject\.toml|Dockerfile)$
         pass_filenames: false
+
+      # Versions written in more than one place, from the table in the script: tools and their hooks, libraries and
+      # their stubs, Python, MongoDB, and the PO token provider's plugin and server.
+      - id: pins-in-sync
+        name: Versions written in several places agree
+        language: python
+        entry: python .github/tools/check_pins.py
+        files: ^(pyproject\.toml|Dockerfile|AGENTS\.md|\.pre-commit-config\.yaml|\.github/workflows/ci\.yml)$
+        pass_filenames: false

@@ -15,7 +15,11 @@ from utils.audio import EnhancedSource
 
 logger = logging.getLogger(__name__)
 
-YTDLOptionsType = frozendict[str, str | bool]
+YTDLOptionsType = frozendict[str, object]
+
+# yt-dlp's own choice of YouTube clients, and mweb, whose media needs a PO token, which the provider
+# (utils/pot_provider.py) supplies: https://github.com/yt-dlp/yt-dlp/wiki/Po-Token-Guide, checked December 30, 2026.
+YTDL_EXTRACTOR_ARGS = {"youtube": {"player_client": ["default", "mweb"]}}
 
 # A Netscape-format cookie file for yt-dlp, which is how it asks as a logged-in account. Only the /download command reads
 # it: the music cog's downloaders ask as no one, so a limited or banned account costs them nothing.
@@ -36,6 +40,7 @@ YTDL_AUDIO_FORMAT_INITIAL_OPTIONS: YTDLOptionsType = frozendict(
         # yt-dlp's --force-ipv4. Its maintainers list IPv6 among the causes of YouTube's HTTP 403s:
         # https://github.com/yt-dlp/yt-dlp/issues/17103#issuecomment-4920973194
         "outtmpl_na_placeholder": "m4a",  # default to m4a if we have no idea what something is
+        "extractor_args": YTDL_EXTRACTOR_ARGS,
     }
 )
 
@@ -73,7 +78,7 @@ def ytdl_cookie_file() -> str | None:
     return path
 
 
-def with_ytdl_cookies(options: YTDLOptionsType) -> dict[str, str | bool]:
+def with_ytdl_cookies(options: YTDLOptionsType) -> dict[str, object]:
     """A copy of OPTIONS that also reads the cookie file from PEPPERCORD_YTDL_COOKIES, when there is one."""
     params = dict(options)
     cookie_file = ytdl_cookie_file()
@@ -242,6 +247,7 @@ __all__: list[str] = [
     "livestream_reason",
     "YTDL_AUDIO_FORMAT_INITIAL_OPTIONS",
     "YTDL_COOKIES_VARIABLE",
+    "YTDL_EXTRACTOR_ARGS",
     "YTDLOptionsType",
     "EnhancedPCMVolumeTransformer",
     "with_ytdl_cookies",

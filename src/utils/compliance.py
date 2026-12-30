@@ -1,12 +1,17 @@
 """PepperCord's compliant mode, for where a platform's rules bind the bot, as Discord's Terms of Service do.
 
-PEPPERCORD_COMPLIANT turns it on. In it, the extensions that aren't compliant don't load: music and downloads.
+PEPPERCORD_COMPLIANT turns it on. In it, the extensions that aren't compliant don't load: music and downloads, and the
+PO token provider their yt-dlp would ask.
 """
 
 from collections.abc import Mapping
 
 DISABLED_EXTENSIONS = frozenset(
-    {"extensions.audio.music", "extensions.external.youtube_dl_ext"}
+    {
+        "extensions.audio.music",
+        "extensions.external.youtube_dl_ext",
+        "extensions.external.pot_provider",
+    }
 )
 
 

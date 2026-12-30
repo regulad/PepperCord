@@ -21,6 +21,7 @@ from utils.bots.context import CustomContext
 from utils.commands import UserFacingError
 from utils.sources.common import (
     CookieFileBusy,
+    YTDL_EXTRACTOR_ARGS,
     YTDLOptionsType,
     livestream_reason,
     with_ytdl_cookies,
@@ -72,6 +73,7 @@ YTDL_DOWNLOAD_FORMAT_INITIAL_OPTIONS: YTDLOptionsType = frozendict(
         "default_search": "auto",
         "source_address": "0.0.0.0",  # yt-dlp's --force-ipv4: see utils/sources/common.py
         "outtmpl_na_placeholder": "mp4",  # default to mp4 if we have no idea what something is
+        "extractor_args": YTDL_EXTRACTOR_ARGS,
     }
 )
 

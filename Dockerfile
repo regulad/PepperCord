@@ -13,6 +13,12 @@
 ARG PYTHON_MINOR=3.15
 ARG DEBIAN_RELEASE=trixie
 
+# The PO token provider's server, which yt-dlp's plugin of the same release asks (pyproject.toml); the
+# pins-in-sync hook holds the two together. BGUTIL_COMMIT is what that release's tag named. Dependabot updates
+# neither: a newer plugin waits until someone moves the pin, BGUTIL_VERSION and BGUTIL_COMMIT together.
+ARG BGUTIL_VERSION=2.0.2
+ARG BGUTIL_COMMIT=26475e9d3665b972c4aeb83b4dbaafcf64b88438
+
 # Images are named with their registry, so no builder has to guess one (podman refuses to without a TTY).
 
 # uv only installs the interpreter; it ships in neither later stage. Each uv release pins the python-build-standalone
@@ -20,8 +26,24 @@ ARG DEBIAN_RELEASE=trixie
 # bumps it, and Python patch releases (and the OpenSSL and SQLite built into the interpreter) arrive with those bumps.
 FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
 
-# yt-dlp runs deno for YouTube's JavaScript challenges.
+# yt-dlp runs deno for YouTube's JavaScript challenges, and the bot runs the PO token provider's server with it.
 FROM docker.io/denoland/deno:bin-2.9.9 AS deno
+
+# The server's source at its commit, its packages installed as its own Dockerfile installs them (npm ci, on Node), and
+# Deno's compile cache filled, since the runtime's filesystem is read-only. The tag follows a major version, as theirs
+# does; the packages are pinned by their package-lock.json.
+FROM docker.io/library/node:26-${DEBIAN_RELEASE}-slim AS pot-provider
+ARG BGUTIL_VERSION
+ARG BGUTIL_COMMIT
+COPY --from=deno /deno /usr/local/bin/deno
+ADD https://github.com/Brainicism/bgutil-ytdlp-pot-provider/archive/${BGUTIL_COMMIT}.tar.gz /tmp/source.tar.gz
+WORKDIR /opt/pot-provider
+RUN tar -xzf /tmp/source.tar.gz --strip-components=2 --wildcards '*/server' \
+  && tar -xzf /tmp/source.tar.gz --strip-components=1 --wildcards --no-wildcards-match-slash '*/LICENSE' \
+  && node -e 'const { version } = require("./package.json"); if (version !== process.env.BGUTIL_VERSION) { console.error(`BGUTIL_COMMIT is the server ${version}, not ${process.env.BGUTIL_VERSION}.`); process.exit(1); }'
+RUN --mount=type=cache,target=/root/.npm npm ci --omit=dev --no-audit --no-fund
+ENV DENO_DIR=/opt/pot-provider/.deno DENO_NO_PROMPT=1 DENO_NO_UPDATE_CHECK=1
+RUN deno cache --frozen src/main.ts
 
 # python-build-standalone's CPython, built with Clang, PGO, full LTO, mimalloc and the tail-calling interpreter (and BOLT
 # on x86-64). Measured about 1.4x faster than the official python image's GCC build on PepperCord-like workloads.
@@ -48,13 +70,15 @@ RUN --mount=type=cache,target=/var/cache/buildkit/uv \
 # The interpreter as the runtime gets it: without the C headers (only the build stage compiles anything), its own pip
 # (the virtualenv has what it needs), or Tcl/Tk, tkinter, IDLE and turtledemo. About 30 MB lighter.
 FROM python AS python-runtime
+ARG PYTHON_MINOR
 WORKDIR /opt/python/current
 RUN rm -rf include share lib/pkgconfig \
   lib/tcl9* lib/tk9* lib/itcl* lib/thread* lib/libtcl* \
-  lib/python3.15/idlelib lib/python3.15/tkinter lib/python3.15/turtledemo lib/python3.15/ensurepip \
-  lib/python3.15/lib-dynload/_tkinter.* \
-  lib/python3.15/site-packages/pip lib/python3.15/site-packages/pip-*.dist-info \
-  bin/pip bin/pip3 bin/pip3.15 bin/idle3 bin/idle3.15
+  "lib/python${PYTHON_MINOR}/idlelib" "lib/python${PYTHON_MINOR}/tkinter" \
+  "lib/python${PYTHON_MINOR}/turtledemo" "lib/python${PYTHON_MINOR}/ensurepip" \
+  "lib/python${PYTHON_MINOR}/lib-dynload/_tkinter".* \
+  "lib/python${PYTHON_MINOR}/site-packages/pip" "lib/python${PYTHON_MINOR}/site-packages/pip-"*.dist-info \
+  bin/pip bin/pip3 "bin/pip${PYTHON_MINOR}" bin/idle3 "bin/idle${PYTHON_MINOR}"
 
 # Both stages below copy their interpreter to the same /opt/python, so the virtualenv built in one runs in the other.
 FROM docker.io/library/debian:${DEBIAN_RELEASE}-slim AS base
@@ -142,6 +166,7 @@ EOF
 
 COPY --from=python-runtime /opt/python /opt/python
 COPY --from=deno /deno /usr/local/bin/deno
+COPY --from=pot-provider /opt/pot-provider /opt/pot-provider
 COPY --from=build /app/.venv /app/.venv
 COPY src/ src/
 COPY resources/ resources/
@@ -152,7 +177,8 @@ ARG GIT_SHA
 ENV PATH="/app/.venv/bin:$PATH" \
   PYTHONOPTIMIZE=1 \
   PEPPERCORD_DOCKER_VERSION="2026.12.30" \
-  PEPPERCORD_GIT_SHA="${GIT_SHA}"
+  PEPPERCORD_GIT_SHA="${GIT_SHA}" \
+  PEPPERCORD_POT_PROVIDER_HOME=/opt/pot-provider
 
 USER $USERNAME
 

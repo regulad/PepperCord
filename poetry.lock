@@ -495,6 +495,18 @@ files = [
 ]
 
 [[package]]
+name = "bgutil-ytdlp-pot-provider"
+version = "2.0.2"
+description = ""
+optional = false
+python-versions = ">=3.8"
+groups = ["main"]
+files = [
+    {file = "bgutil_ytdlp_pot_provider-2.0.2-py3-none-any.whl", hash = "sha256:4f488008d25a715837df79472aad06ea052d20e14ad3a02609bbb0fbd746b8be"},
+    {file = "bgutil_ytdlp_pot_provider-2.0.2.tar.gz", hash = "sha256:a127b20c4757edb33f88061afb01220829d1b340638cf638a293065577a000b4"},
+]
+
+[[package]]
 name = "black"
 version = "26.12.0"
 description = "The uncompromising code formatter."
@@ -4818,4 +4830,4 @@ files = [
 [metadata]
 lock-version = "2.1"
 python-versions = "~3.15.2"
-content-hash = "6380d72be833c8cab0e317de03f281bf0982c9a6bfc1b934a80e3b053d7a6bc8"
+content-hash = "278a95565e5d64c3cd8556f437eaa9c06ff52f377f4b98c34c39ee6baa2badc9"

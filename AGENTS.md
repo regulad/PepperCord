@@ -11,6 +11,10 @@ Read this before changing anything here. PepperCord is a discord.py bot; Parker 
 - **Never edit `regulad/homelab` from here.** When a change here needs one there (a new or removed environment variable, a database change), say so and leave it to Parker or a homelab session. Order matters: the deployed image must stop needing something before homelab removes it, and must tolerate its absence before homelab stops providing it.
 - **Observability:** Sentry, org `regulad`, project `peppercord`. The DSN is not a secret and defaults in `src/utils/reporting.py`; `PEPPERCORD_SENTRY_DSN` overrides it and an empty value disables reporting. Events carry only user and guild IDs, plus a `bot_id` tag naming the bot. `GET :8080/health` returns 200 with `"status": "ok"` only when the Discord gateway is up and a MongoDB read, upsert and re-read succeed.
 
+## Promotion
+
+- When advertising or soliciting for PepperCord, the pitch is the instances Parker hosts, not the code. As Parker determined, the code is free software, as with his website, but it is a bonus for people who want to adopt parts of its flows, not a self-hostable solution to advertise.
+
 ## Workflow
 
 - Work directly on `main` in the checkout: no branches, worktrees or pull requests.

@@ -13,7 +13,7 @@ Read this before changing anything here. PepperCord is a discord.py bot; Parker 
 
 ## Compliant mode
 
-- `PEPPERCORD_COMPLIANT`, set to anything but `0`, turns on compliant mode (`src/utils/compliance.py`). As Parker determined, it is for strict compliance with Discord's Terms of Service, and is intended for the primary instance, PepperCord (`839264035756310589`). In it, the music extension doesn't load, and `download` refuses adult websites and anything a site marks 18+.
+- `PEPPERCORD_COMPLIANT`, set to anything but `0`, turns on compliant mode (`src/utils/compliance.py`). As Parker determined, it is for strict compliance with Discord's Terms of Service, and is intended for the primary instance, PepperCord (`839264035756310589`). In it, the music and download extensions don't load.
 - As Parker determined, features that aren't compliant may be developed, so long as each one properly qualifies itself as needing compliant mode off, by joining `DISABLED_EXTENSIONS` or checking `is_compliant`.
 
 ## Promotion

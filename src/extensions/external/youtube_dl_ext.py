@@ -1,7 +1,7 @@
 import os
 from functools import partial
 from os import sep
-from typing import cast
+from typing import Mapping, cast
 
 from aiofiles.tempfile import TemporaryDirectory
 from discord import File, Guild, HTTPException
@@ -17,7 +17,14 @@ from discord.ext.commands import (
 
 from utils.bots.bot import CustomBot
 from utils.bots.context import CustomContext
-from utils.sources.common import YTDLOptionsType, with_ytdl_cookies, ytdl_session
+from utils.commands import UserFacingError
+from utils.sources.common import (
+    CookieFileBusy,
+    YTDLOptionsType,
+    livestream_reason,
+    with_ytdl_cookies,
+    ytdl_session,
+)
 from utils.sources.ytdl import YTDLInfo
 from utils.validators import str_is_url
 
@@ -87,7 +94,21 @@ class YoutubeDLCog(Cog, name="YoutubeDL"):
         """Download a video using YoutubeDL."""
 
         async with ctx.typing():
-            ytdl_params = with_ytdl_cookies(YTDL_DOWNLOAD_FORMAT_INITIAL_OPTIONS)
+            ytdl_params: dict[str, object] = dict(
+                with_ytdl_cookies(YTDL_DOWNLOAD_FORMAT_INITIAL_OPTIONS)
+            )
+
+            refused: list[str] = []
+
+            def match_filter(
+                info: Mapping[str, object], *, incomplete: bool = False
+            ) -> str | None:
+                reason = livestream_reason(info, incomplete=incomplete)
+                if reason is not None:
+                    refused.append(reason)
+                return reason
+
+            ytdl_params["match_filter"] = match_filter
 
             filesize_max_bytes = cast(
                 Guild, ctx.guild
@@ -96,15 +117,8 @@ class YoutubeDLCog(Cog, name="YoutubeDL"):
                 filesize_max_bytes / 1.049e6
             )  # Mebibytes, not megabytes!
 
-            if audio_only:
-                ytdl_params["format"] = BEST_AUDIO
-            else:
-                ytdl_params["format"] = BEST_VIDEO
-            # else, just let ytdl figure it out
-
-            ytdl_params["format"] = ytdl_params["format"].format(  # type: ignore[union-attr]  # type is proven no less than 5 lines above
-                filesize=f"{filesize_max_mi_b}M"
-            )
+            wanted = BEST_AUDIO if audio_only else BEST_VIDEO
+            ytdl_params["format"] = wanted.format(filesize=f"{filesize_max_mi_b}M")
 
             async with TemporaryDirectory() as tempdir:
                 ytdl_params["outtmpl"] = (
@@ -118,31 +132,38 @@ class YoutubeDLCog(Cog, name="YoutubeDL"):
                     url = f"ytsearch:{query}"
 
                 # Closed, and its cookies saved, before the files are sent, so the cookie lock isn't held while uploading.
-                async with ytdl_session(ytdl_params) as ytdl:
-                    try:
-                        info_dict: YTDLInfo = await ctx.bot.loop.run_in_executor(
-                            None, partial(ytdl.extract_info, url)
-                        )
-                    except Exception as e:
-                        if (
-                            hasattr(e, "msg")
-                            and isinstance(e.msg, str)
-                            and "Requested format" in e.msg
-                        ):
-                            e.msg += (
-                                "\n\n"
-                                "NOTE: This can also occur if PepperCord couldn't find a file small enough to send in "
-                                "your server with respect to the maximum file size. Boosting your server could mitigate"
-                                "this error in the future."
+                try:
+                    async with ytdl_session(ytdl_params) as ytdl:
+                        try:
+                            info_dict: YTDLInfo = await ctx.bot.loop.run_in_executor(
+                                None, partial(ytdl.extract_info, url)
                             )
+                        except Exception as e:
+                            if (
+                                hasattr(e, "msg")
+                                and isinstance(e.msg, str)
+                                and "Requested format" in e.msg
+                            ):
+                                e.msg += (
+                                    "\n\n"
+                                    "NOTE: This can also occur if PepperCord couldn't find a file small enough to send "
+                                    "in your server with respect to the maximum file size. Boosting your server could "
+                                    "mitigate this error in the future."
+                                )
 
-                        raise
+                            raise
+                except CookieFileBusy:
+                    raise UserFacingError(
+                        "Another download is still running. Try again in a few minutes."
+                    ) from None
 
                 # No check for an oversize file should be required, since YTDL won't fetch one.
 
                 if not os.listdir(tempdir):
                     await ctx.send(
-                        "Sorry, but I couldn't find anything for that! Please try with another link."
+                        "PepperCord doesn't download livestreams."
+                        if refused
+                        else "Sorry, but I couldn't find anything for that! Please try with another link."
                     )
                     return
 

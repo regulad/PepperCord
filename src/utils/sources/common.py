@@ -1,6 +1,6 @@
 import logging
 import os
-from asyncio import Lock, get_running_loop, sleep
+from asyncio import Lock, get_running_loop, sleep, timeout
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from functools import cache
@@ -72,6 +72,22 @@ def with_ytdl_cookies(options: YTDLOptionsType) -> dict[str, str | bool]:
     return params
 
 
+def livestream_reason(
+    info: Mapping[str, object], *, incomplete: bool = False
+) -> str | None:
+    """
+    A yt-dlp match_filter that skips what is live or about to be, with the reason: downloading it wouldn't end until the
+    stream does, and /download would hold the cookie file's lock for as long.
+    """
+    if info.get("is_live") or info.get("live_status") in ("is_live", "is_upcoming"):
+        return "It is a livestream."
+    return None
+
+
+class CookieFileBusy(TimeoutError):
+    """The locks over the cookie file stayed held longer than YTDL_COOKIE_LOCK_TIMEOUT."""
+
+
 # The locks over the cookie file, held by each YoutubeDL that reads it from the moment it is made until it is closed.
 # yt-dlp reads the file when it is made and rewrites all of it when it is closed, so two instances alive together would
 # each overwrite the other's cookies with the ones it began with. Two locks keep them one after another:
@@ -84,7 +100,7 @@ def with_ytdl_cookies(options: YTDLOptionsType) -> dict[str, str | bool]:
 # between an instance's start and its close.
 _ytdl_cookie_lock = Lock()
 
-# How long a session waits for another process's hold on the cookie file before it gives up, and how often it asks.
+# How long a session waits for each lock over the cookie file before it gives up, and how often it asks the kernel.
 YTDL_COOKIE_LOCK_TIMEOUT = 300.0
 YTDL_COOKIE_LOCK_POLL = 0.1
 
@@ -124,7 +140,7 @@ async def _kernel_lock(cookie_file: str) -> AsyncGenerator[None]:
             holder = await loop.run_in_executor(None, _try_kernel_lock, path)
             if holder is None:
                 if monotonic() >= deadline:
-                    raise TimeoutError(
+                    raise CookieFileBusy(
                         f"Another process kept {path} locked for {YTDL_COOKIE_LOCK_TIMEOUT:.0f} seconds."
                     )
                 await sleep(YTDL_COOKIE_LOCK_POLL)
@@ -144,19 +160,36 @@ async def _kernel_lock(cookie_file: str) -> AsyncGenerator[None]:
 
 
 @asynccontextmanager
-async def ytdl_session(params: Mapping[str, str | bool]) -> AsyncGenerator[YoutubeDL]:
+async def _process_lock() -> AsyncGenerator[None]:
+    """Hold this process's lock over the cookie file, waiting up to YTDL_COOKIE_LOCK_TIMEOUT for it."""
+    try:
+        async with timeout(YTDL_COOKIE_LOCK_TIMEOUT):
+            await _ytdl_cookie_lock.acquire()
+    except TimeoutError:
+        raise CookieFileBusy(
+            f"Another session held yt-dlp's cookie file for {YTDL_COOKIE_LOCK_TIMEOUT:.0f} seconds."
+        ) from None
+    try:
+        yield
+    finally:
+        _ytdl_cookie_lock.release()
+
+
+@asynccontextmanager
+async def ytdl_session(params: Mapping[str, object]) -> AsyncGenerator[YoutubeDL]:
     """
     A YoutubeDL made from PARAMS, and closed when the block ends.
 
     Closing is when yt-dlp writes the cookies it learned back to the file, so an instance that reads one (PARAMS has
     `cookiefile`, as `with_ytdl_cookies` sets it) takes both locks above before it is made, waiting its turn without
-    blocking the event loop, so that it reads what the last instance saved, and gives them up after the close. The
-    in-process lock isn't reentrant: never open a session inside another, or the inner one waits for the outer forever.
+    blocking the event loop, so that it reads what the last instance saved, and gives them up after the close. A lock it
+    can't get in time raises CookieFileBusy. The in-process lock isn't reentrant: never open a session inside another, or
+    the inner one only waits for the outer until it gives up.
     """
     cookie_file = params.get("cookiefile")
     async with AsyncExitStack() as locks:
         if isinstance(cookie_file, str):
-            await locks.enter_async_context(_ytdl_cookie_lock)
+            await locks.enter_async_context(_process_lock())
             await locks.enter_async_context(_kernel_lock(cookie_file))
         ytdl = YoutubeDL(dict(params))
         try:
@@ -195,6 +228,8 @@ class EnhancedPCMVolumeTransformer(PCMVolumeTransformer[S], EnhancedSource):
 
 
 __all__: list[str] = [
+    "CookieFileBusy",
+    "livestream_reason",
     "YTDL_AUDIO_FORMAT_INITIAL_OPTIONS",
     "YTDL_COOKIES_VARIABLE",
     "YTDLOptionsType",

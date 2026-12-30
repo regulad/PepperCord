@@ -17,6 +17,8 @@ import utils.sources.common as common
 from utils.sources.common import (
     YTDL_AUDIO_FORMAT_INITIAL_OPTIONS,
     YTDL_COOKIES_VARIABLE,
+    CookieFileBusy,
+    livestream_reason,
     with_ytdl_cookies,
     ytdl_cookie_file,
     ytdl_cookie_lock_path,
@@ -123,6 +125,8 @@ def params_for(cookies: Path) -> dict[str, str | bool]:
 @pytest.fixture(autouse=True)
 def quick_locks(monkeypatch: pytest.MonkeyPatch) -> None:
     """Ask for the kernel's lock often, and warn about a lock that can't be made again, in each test."""
+    # An asyncio.Lock binds to the first event loop that waits on it, and each test has its own; the bot has one.
+    monkeypatch.setattr(common, "_ytdl_cookie_lock", asyncio.Lock())
     monkeypatch.setattr(common, "YTDL_COOKIE_LOCK_POLL", 0.01)
     monkeypatch.setattr(common, "_kernel_lock_warned", False)
 
@@ -250,3 +254,56 @@ async def test_without_a_cookie_file_there_is_nothing_to_lock(tmp_path: Path) ->
                 pass
 
     assert list(tmp_path.iterdir()) == []
+
+
+async def test_a_session_gives_up_when_this_process_holds_the_file_too_long(
+    jar: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with ytdl_session(params_for(jar)):
+        monkeypatch.setattr(common, "YTDL_COOKIE_LOCK_TIMEOUT", 0.05)
+        with pytest.raises(CookieFileBusy):
+            async with ytdl_session(params_for(jar)):
+                pytest.fail("the first session still holds the file")
+
+    async with asyncio.timeout(5):
+        async with ytdl_session(params_for(jar)):
+            pass
+
+
+@pytest.mark.parametrize(
+    "info, refused",
+    [
+        ({"is_live": True}, True),
+        ({"live_status": "is_live"}, True),
+        ({"live_status": "is_upcoming"}, True),
+        ({"live_status": "was_live", "is_live": False}, False),
+        ({}, False),
+    ],
+)
+def test_only_what_is_live_or_about_to_be_is_refused(
+    info: dict[str, object], refused: bool
+) -> None:
+    assert (livestream_reason(info) is not None) is refused
+
+
+def test_yt_dlp_skips_what_the_filter_refuses() -> None:
+    reasons: list[str | None] = []
+
+    def spy(info: dict[str, object], *, incomplete: bool = False) -> str | None:
+        reasons.append(livestream_reason(info, incomplete=incomplete))
+        return reasons[-1]
+
+    # Nothing listens there: a download that wasn't skipped would fail loudly.
+    stream = {
+        "id": "x",
+        "title": "a stream",
+        "is_live": True,
+        "url": "http://127.0.0.1:9/x.mp4",
+        "ext": "mp4",
+        "extractor": "generic",
+        "extractor_key": "Generic",
+        "webpage_url": "http://127.0.0.1:9/x",
+    }
+    YoutubeDL({"quiet": True, "match_filter": spy}).process_ie_result(stream)
+
+    assert "It is a livestream." in reasons

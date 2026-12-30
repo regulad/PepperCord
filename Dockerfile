@@ -105,7 +105,7 @@ RUN --mount=type=cache,target=/var/cache/buildkit/pip \
 
 FROM base AS runtime
 LABEL name="peppercord" \
-  version="10.0.0" \
+  version="2026.12.30" \
   maintainer="Parker Wahle <regulad@regulad.xyz>"
 
 # DL3064 matches the word USERNAME, but this is the container's Linux user, not a credential.
@@ -146,12 +146,12 @@ COPY --from=build /app/.venv /app/.venv
 COPY src/ src/
 COPY resources/ resources/
 
-# The version should match the most recent major version tag. The commit is passed in by docker-publish.yml,
-# since the image has no .git to read it from.
+# The version is the release date, YYYY.M.D, and should match the most recent release tag. The commit is passed in by
+# docker-publish.yml, since the image has no .git to read it from.
 ARG GIT_SHA
 ENV PATH="/app/.venv/bin:$PATH" \
   PYTHONOPTIMIZE=1 \
-  PEPPERCORD_DOCKER_VERSION="v10.0.0" \
+  PEPPERCORD_DOCKER_VERSION="2026.12.30" \
   PEPPERCORD_GIT_SHA="${GIT_SHA}"
 
 USER $USERNAME

@@ -1,6 +1,6 @@
 [tool.poetry]
 name = "peppercord"
-version = "10.0.0"
+version = "2026.12.30"  # the release date, YYYY.M.D; also the Dockerfile's version label and PEPPERCORD_DOCKER_VERSION
 description = "A multi-purpose Discord bot written in Python."
 authors = ["Parker Wahle <regulad@regulad.xyz>"]
 license = "AGPL-3.0-only"  # PepperCord <10.0.0 was GPLv3 (README.md)

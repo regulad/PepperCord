@@ -17,7 +17,7 @@ Read this before changing anything here. PepperCord is a discord.py bot; Parker 
 
 ## Workflow
 
-- Work directly on `main` in the checkout: no branches, worktrees or pull requests.
+- **Work in a worktree.** As Parker determined, every change goes in a worktree of its own, `.claude/worktrees/<name>` on a branch of the same name, never in the main checkout unless Parker instructs otherwise. There are still no pull requests. A new worktree has an empty `resources/`: run `git submodule update --init resources` in it before the checks.
 - Make small commits, one change each. A bug sweep produces one commit per fix.
 - **A push to `main` is a production deploy.** `docker-publish.yml` builds both architectures with `docker/github-builder`, tags the image `latest` and the full commit SHA, asks both hosts over Tailscale to run `podman-auto-update` (non-fatal: their daily timer catches up), then creates a Sentry release named by the full SHA with its commits. Every pushed commit's run queues; none is cancelled. Push only when Parker says so, and `git fetch` first, because Dependabot merges minor updates on its own.
 - Put `[no ci]` at the end of the subject of a commit that changes nothing in the image (comments, docs, this file) and is pushed on its own. GitHub checks only the newest commit of a push, so don't push it together with code.

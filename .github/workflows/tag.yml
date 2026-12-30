@@ -1,0 +1,26 @@
+name: Tag
+
+# A release tag is the release date, YYYY.M.D, and has to be the version the code at that tag declares. A git hook can't
+# check that: pre-commit skips its pre-push hooks when a push adds no commits, as with a tag on a commit that is already
+# pushed. This can't stop the tag reaching GitHub, but a failing run says to delete it and tag the right commit.
+#
+# Pushing a tag doesn't build or deploy anything: docker-publish.yml runs on pushes to branches.
+on:
+  push:
+    tags: ["**"]
+
+permissions:
+  contents: read
+
+jobs:
+  names-the-code:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The script needs only the standard library, so the runner's own Python will do.
+      - name: Check the tag against the version in the code
+        env:
+          TAG: ${{ github.ref_name }}
+        run: python3 .github/tools/check_version.py --tag "$TAG"

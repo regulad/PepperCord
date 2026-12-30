@@ -42,3 +42,12 @@ repos:
         entry: '\b(TODO|FIXME)\b(?!\(#\d+\))'
         exclude_types: [markdown]
         exclude: '^\.pre-commit-config\.yaml$'
+
+      # The version is the release date, written by hand in pyproject.toml and twice in the Dockerfile.
+      # workflows/tag.yml runs the same script on a release tag.
+      - id: version-in-sync
+        name: The version is one release date everywhere it is written
+        language: python
+        entry: python .github/tools/check_version.py
+        files: ^(pyproject\.toml|Dockerfile)$
+        pass_filenames: false

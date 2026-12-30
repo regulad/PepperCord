@@ -1,7 +1,7 @@
 import os
 from functools import partial
 from os import sep
-from typing import cast
+from typing import Any, cast
 
 from aiofiles.tempfile import TemporaryDirectory
 from discord import File, Guild, HTTPException
@@ -17,6 +17,8 @@ from discord.ext.commands import (
 
 from utils.bots.bot import CustomBot
 from utils.bots.context import CustomContext
+from utils.commands import UserFacingError
+from utils.compliance import AGE_LIMIT, DownloadGate, is_compliant
 from utils.sources.common import YTDLOptionsType
 from utils.sources.ytdl import YTDLInfo
 from utils.validators import str_is_url
@@ -30,6 +32,9 @@ class MiscHTTPException(HTTPException):
 
 class BadVideo(CommandError):
     pass
+
+
+REFUSED = "That's from an adult website or rated 18+, so I won't download it."
 
 
 BEST_VIDEO = (
@@ -89,7 +94,7 @@ class YoutubeDLCog(Cog, name="YoutubeDL"):
         """Download a video using YoutubeDL."""
 
         async with ctx.typing():
-            ytdl_params = dict(YTDL_DOWNLOAD_FORMAT_INITIAL_OPTIONS)
+            ytdl_params: dict[str, Any] = dict(YTDL_DOWNLOAD_FORMAT_INITIAL_OPTIONS)
 
             filesize_max_bytes = cast(
                 Guild, ctx.guild
@@ -104,9 +109,20 @@ class YoutubeDLCog(Cog, name="YoutubeDL"):
                 ytdl_params["format"] = BEST_VIDEO
             # else, just let ytdl figure it out
 
-            ytdl_params["format"] = ytdl_params["format"].format(  # type: ignore[union-attr]  # type is proven no less than 5 lines above
+            ytdl_params["format"] = ytdl_params["format"].format(
                 filesize=f"{filesize_max_mi_b}M"
             )
+
+            gate: DownloadGate | None = None
+            if is_compliant(self.bot.config):
+                gate = DownloadGate()
+                ytdl_params["age_limit"] = AGE_LIMIT
+                ytdl_params["match_filter"] = gate
+                # An adult website's link is refused before its page is even fetched.
+                if str_is_url(query) and await ctx.bot.loop.run_in_executor(
+                    None, gate.refuses, {"url": query}
+                ):
+                    raise UserFacingError(REFUSED)
 
             async with TemporaryDirectory() as tempdir:
                 ytdl_params["outtmpl"] = (
@@ -143,6 +159,14 @@ class YoutubeDLCog(Cog, name="YoutubeDL"):
                 # No check for an oversize file should be required, since YTDL won't fetch one.
 
                 if not os.listdir(tempdir):
+                    # yt-dlp skips a video rated too old before the gate sees it, so look at what it found too.
+                    if gate is not None and (
+                        gate.refused
+                        or await ctx.bot.loop.run_in_executor(
+                            None, gate.refuses, info_dict
+                        )
+                    ):
+                        raise UserFacingError(REFUSED)
                     await ctx.send(
                         "Sorry, but I couldn't find anything for that! Please try with another link."
                     )

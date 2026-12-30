@@ -24,6 +24,7 @@ Music you play and files you `download` are saved only while they play or upload
 <!-- LTeX: rules-=UPPERCASE_SENTENCE_START -->
 
 - **YouTube, or any other site the downloader supports,** receives your search or the link you give `play`, `playtop` or `download`.
+- **Cloudflare,** where PepperCord runs in compliant mode, is asked over DNS whether a website `download` is about to fetch from is an adult one. It receives the host name, and nothing about you.
 - **A Minecraft server you watch** is contacted once a minute by PepperCord's host, which learns that host's address and nothing about you.
 - **ESPN, splatoon2.ink and splatoon3.ink** are asked for scores and rotations, with nothing about you.
 - **archipelago.gg** is asked about the rooms your server's channels follow, and the room you give `archipelago bind` or `archipelago blame`, with nothing about you.

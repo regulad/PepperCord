@@ -1,0 +1,16 @@
+PepperCord was born out of necessity for a simpler alternative to other utility bots.
+
+- **Sports:** scores, standings and news with `/sports`. With `/sports watch`, each game is posted to a channel and its updates go in a thread.
+- **Splatoon 2 and 3:** schedules, gear, Salmon Run and Splatfests, or have updates posted as they happen.
+- **Archipelago:** `/archipelago bind` posts each progression item a room finds.
+- **Minecraft:** look up a server's status, or hear about it every time it changes.
+- **Custom commands:** your server's own replies.
+- **Minigames**
+- **Housekeeping:** category sorting, `/purge`, `/whois` and server info.
+
+Slash commands, or message commands with a prefix you can change (default `?`).
+
+Open source under the AGPL: https://github.com/regulad/PepperCord
+Support: https://www.regulad.xyz/discord
+
+_Drafted by Claude Sonnet 5.6 (`claude-sonnet-5-6`); reviewed by @regulad._

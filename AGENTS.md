@@ -13,7 +13,8 @@ Read this before changing anything here. PepperCord is a discord.py bot; Parker 
 
 ## Promotion
 
-- When advertising or soliciting for PepperCord, the pitch is the instances Parker hosts, not the code. As Parker determined, the code is free software, as with his website, but it is a bonus for people who want to adopt parts of its flows, not a self-hostable solution to advertise.
+- When advertising or soliciting for PepperCord, the pitch is the instance Parker hosts, not the code. As Parker determined, only the primary instance, PepperCord (`839264035756310589`), is advertised, never its mirror CordPepperer (`890394048228122715`).
+- As Parker determined, the code is free software, as with his website, but it is a bonus for people who want to adopt parts of its flows, not a self-hostable solution to advertise.
 
 ## Workflow
 

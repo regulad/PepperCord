@@ -1,6 +1,6 @@
 # PepperCord privacy policy
 
-*Effective 15 December 2026. Publisher: Parker Wahle, regulad@regulad.xyz.*
+*Effective 30 December 2026. Publisher: Parker Wahle, regulad@regulad.xyz.*
 
 <!-- LTeX: dictionary+=gg -->
 
@@ -34,11 +34,11 @@ Music you play and files you `download` are saved only while they play or upload
 
 To find and fix problems, PepperCord sends error reports and usage records to Sentry (Functional Software, Inc., sentry.io), a service that stores them on our behalf, in the United States:
 
-- **Errors:** where in PepperCord's code an error happened, and its message, which can repeat part of what you asked for, such as a link that failed.
+- **Errors:** where in PepperCord's code an error happened, and its message, which can repeat part of what you asked for, such as a link or a search that failed to download.
 - **Usage:** for one command in ten, which command ran, whether as a slash or a prefix command, how long it took and whether it worked.
 - **Activity:** PepperCord's own log of starting, stopping and posting its watches, with the IDs of the channels, servers and users involved, the address of a Minecraft server that can't be reached, and the ID of an Archipelago room it follows or can't read.
 
-Errors and usage records carry your Discord user ID and your server's ID, so that a problem can be traced to where it happened. They don't carry what you typed into a command, your messages, your name or anything else from your account, and our diagnostics service is set not to store IP addresses.
+Errors and usage records carry your Discord user ID and your server's ID, so that a problem can be traced to where it happened. Apart from what an error's message repeats, they don't carry what you typed into a command. They don't carry your messages, your name or anything else from your account, and our diagnostics service is set not to store IP addresses.
 
 This is used only to diagnose and improve PepperCord. It isn't sold, shared for advertising, or combined with other data. Sentry keeps it for up to 90 days.
 

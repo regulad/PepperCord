@@ -7,6 +7,7 @@ from typing import Any, Optional, Self, cast
 from discord.ext.voice_recv import VoiceRecvClient
 from discord import Client, AudioSource, TextChannel, Thread
 from discord import abc
+from yt_dlp.utils import YoutubeDLError
 
 logger = getLogger(__name__)
 
@@ -120,6 +121,9 @@ class CustomVoiceClient(VoiceRecvClient):
                         track = await track.refresh(self)
                         self.client.dispatch("cvc_track_play", self, track)
                         await self.play_future(track)
+                    except YoutubeDLError:
+                        # Reported, as Parker determined: fetching the track again with yt-dlp failed.
+                        logger.exception("yt-dlp couldn't fetch a track to play")
                     except Exception:
                         logger.warning(f"Failed to play track {track} on CVC {self}")
                         pass  # We don't care. Go on to the next one!

@@ -78,10 +78,13 @@ def unwrap_error(error: Exception) -> Exception:
 
 
 def is_expected(error: Exception) -> bool:
-    """Whether an unwrapped command error is a problem to tell the user about, rather than a bug to report."""
+    """
+    Whether an unwrapped command error is a problem to tell the user about, rather than one to report. yt-dlp's errors
+    are reported: as Parker determined, a download that fails is in scope.
+    """
     return isinstance(
         error,
-        (commands.CommandError, AppCommandError, YoutubeDLError, *known_errors),
+        (commands.CommandError, AppCommandError, *known_errors),
     )
 
 

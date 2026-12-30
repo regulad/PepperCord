@@ -1,6 +1,7 @@
 import os
 from functools import partial
 from os import sep
+from os.path import splitext
 from typing import Mapping, cast
 
 from aiofiles.tempfile import TemporaryDirectory
@@ -25,7 +26,7 @@ from utils.sources.common import (
     with_ytdl_cookies,
     ytdl_session,
 )
-from utils.sources.ytdl import YTDLInfo
+from utils.transcode import CannotShrink, shrink_to_fit
 from utils.validators import str_is_url
 
 
@@ -37,22 +38,26 @@ class BadVideo(CommandError):
     pass
 
 
+# One that already fits, where the site says its size; else one worth re-encoding to fit (utils/transcode.py).
 BEST_VIDEO = (
     "best[ext=mp4][filesize<={filesize}]"
     "/best[ext=webm][filesize<={filesize}]"
-    "/worst[ext=mp4]"
-    "/worst[ext=webm]"
+    # Merged streams are VP9 and Opus in WebM, else H.264 and AAC in MP4: never the VP9 or AV1 MP4 that iOS can't play.
+    "/bestvideo[height<=720][ext=webm][vcodec~='^vp0?9']+bestaudio[ext=webm]"
+    "/bestvideo[height<=720][vcodec^=avc1]+bestaudio[ext=m4a]"
+    "/best[height<=720]"
+    "/worst"
 )
 BEST_AUDIO = (
     "bestaudio[ext=m4a][filesize<={filesize}]"
     "/bestaudio[ext=ogg][filesize<={filesize}]"
     "/bestaudio[ext=wav][filesize<={filesize}]"
     "/bestaudio[ext=flac][filesize<={filesize}]"
-    "/worstaudio[ext=m4a]"
-    "/worstaudio[ext=ogg]"
-    "/worstaudio[ext=wav]"
-    "/worstaudio[ext=flac]"
+    "/bestaudio[ext=m4a]"
+    "/bestaudio"
 )
+# The most yt-dlp fetches of one file: downloads and their re-encodings sit in /tmp, which is memory in production.
+MAX_DOWNLOAD_BYTES = 500 * 1024 * 1024
 
 YTDL_DOWNLOAD_FORMAT_INITIAL_OPTIONS: YTDLOptionsType = frozendict(
     {
@@ -109,6 +114,7 @@ class YoutubeDLCog(Cog, name="YoutubeDL"):
                 return reason
 
             ytdl_params["match_filter"] = match_filter
+            ytdl_params["max_filesize"] = MAX_DOWNLOAD_BYTES
 
             filesize_max_bytes = cast(
                 Guild, ctx.guild
@@ -134,46 +140,53 @@ class YoutubeDLCog(Cog, name="YoutubeDL"):
                 # Closed, and its cookies saved, before the files are sent, so the cookie lock isn't held while uploading.
                 try:
                     async with ytdl_session(ytdl_params) as ytdl:
-                        try:
-                            info_dict: YTDLInfo = await ctx.bot.loop.run_in_executor(
-                                None, partial(ytdl.extract_info, url)
-                            )
-                        except Exception as e:
-                            if (
-                                hasattr(e, "msg")
-                                and isinstance(e.msg, str)
-                                and "Requested format" in e.msg
-                            ):
-                                e.msg += (
-                                    "\n\n"
-                                    "NOTE: This can also occur if PepperCord couldn't find a file small enough to send "
-                                    "in your server with respect to the maximum file size. Boosting your server could "
-                                    "mitigate this error in the future."
-                                )
-
-                            raise
+                        await ctx.bot.loop.run_in_executor(
+                            None, partial(ytdl.extract_info, url)
+                        )
                 except CookieFileBusy:
                     raise UserFacingError(
                         "Another download is still running. Try again in a few minutes."
                     ) from None
 
-                # No check for an oversize file should be required, since YTDL won't fetch one.
-
-                if not os.listdir(tempdir):
+                downloaded = os.listdir(tempdir)
+                if not downloaded:
                     await ctx.send(
                         "PepperCord doesn't download livestreams."
                         if refused
-                        else "Sorry, but I couldn't find anything for that! Please try with another link."
+                        else "Sorry, but I couldn't find anything for that (or it's too big to fetch)! "
+                        "Please try with another link."
                     )
                     return
 
+                # yt-dlp can't always tell a file's size beforehand, so what came out too large is re-encoded here.
                 discord_files: list[File] = []
+                problems: list[str] = []
+                shrunk = False
+                for file in downloaded:
+                    path = tempdir + sep + file
+                    try:
+                        fitted = await shrink_to_fit(path, filesize_max_bytes)
+                    except CannotShrink as problem:
+                        problems.append(str(problem))
+                        continue
+                    shrunk = shrunk or fitted != path
+                    name = splitext(file)[0] + splitext(fitted)[1]
+                    discord_files.append(File(fp=fitted, filename=name))
 
-                for file in os.listdir(tempdir):
-                    discord_files.append(File(fp=tempdir + sep + file))
+                if not discord_files:
+                    await ctx.send(
+                        f"That's over this server's upload limit, and {problems[0]}."
+                    )
+                    return
+
+                notes: list[str] = []
+                if shrunk:
+                    notes.append("Re-encoded to fit this server's upload limit.")
+                if problems:
+                    notes.append("Some files couldn't be made to fit.")
 
                 try:
-                    await ctx.send(files=discord_files)
+                    await ctx.send(" ".join(notes) or None, files=discord_files)
                 finally:
                     for dfile in discord_files:
                         dfile.close()  # need to do this because they own the fp

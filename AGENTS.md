@@ -111,6 +111,12 @@ Pull requests (Dependabot's) must pass `lint`, `type`, `test`, `image (linux/amd
 
 - Tracks up to 90 minutes download before they play, because the older stream-only player sometimes dropped streams a few minutes in. Longer tracks and livestreams stream, a path untested since 8a12308; [#151](https://github.com/regulad/PepperCord/issues/151) tracks it.
 
+### Video for Discord
+
+- As Parker determined, every video PepperCord encodes or transcodes for upload to Discord is VP9 with Opus audio in WebM. `utils/transcode.py` does this; keep to it for anything new.
+- Parker found that VP9 with Opus in WebM plays in Discord's iOS app and in its desktop app on Windows, and that VP9 with AAC in MP4 doesn't play on iOS. Still untested: Safari on iOS, everything on Android, the web client on Windows, and everything on Linux.
+- Where yt-dlp merges a video stream and an audio stream for upload, its format selector takes VP9 with Opus in WebM, else H.264 with AAC in MP4.
+
 ### yt-dlp cookies
 
 - Only `/download` reads the cookie file, `PEPPERCORD_YTDL_COOKIES`, through `with_ytdl_cookies`, as Parker determined: it is the one command that needs it, and a `YoutubeDL` that saves cookies holds the lock for as long as its download runs, so anything else using the file would wait on it. The music cog's downloaders ask as no one. Make `/download`'s `YoutubeDL` with `ytdl_session`, never directly.

@@ -1,0 +1,120 @@
+"""Fitting downloads under an upload limit: how the bitrates are chosen, and what ffmpeg makes of real files."""
+
+import shutil
+import subprocess
+from os.path import getsize
+from pathlib import Path
+
+import pytest
+
+from utils.transcode import CannotShrink, Media, plan_encode, probe, shrink_to_fit
+
+needs_ffmpeg = pytest.mark.skipif(
+    shutil.which("ffmpeg") is None or shutil.which("ffprobe") is None,
+    reason="needs ffmpeg and ffprobe",
+)
+
+
+def ffmpeg(*arguments: str) -> None:
+    subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", *arguments], check=True)
+
+
+def codecs(path: str) -> list[str]:
+    command = ["ffprobe", "-v", "error", "-show_entries", "stream=codec_name"]
+    command += ["-of", "csv=p=0", path]
+    report = subprocess.run(command, check=True, capture_output=True, text=True)
+    return sorted(report.stdout.split())
+
+
+@pytest.mark.parametrize(
+    "seconds, video_kbps, height",
+    [(10, 7472, 1080), (30, 2405, 720), (90, 718, 480), (300, 215, 240)],
+)
+def test_a_video_gets_the_bitrate_and_picture_its_length_allows(
+    seconds: int, video_kbps: int, height: int
+) -> None:
+    plan = plan_encode(Media(seconds, has_video=True, has_audio=True), 10_000_000)
+
+    assert (plan.video_kbps, plan.height) == (video_kbps, height)
+
+
+def test_sound_alone_gets_no_more_than_it_can_use() -> None:
+    plan = plan_encode(Media(60, has_video=False, has_audio=True), 10_000_000)
+
+    assert (plan.video_kbps, plan.audio_kbps) == (None, 128)
+
+
+@pytest.mark.parametrize(
+    "media",
+    [
+        Media(3600, has_video=True, has_audio=True),
+        Media(4000, has_video=False, has_audio=True),
+        Media(0, has_video=True, has_audio=True),
+    ],
+)
+def test_what_cannot_be_watched_or_heard_after_shrinking_is_refused(
+    media: Media,
+) -> None:
+    with pytest.raises(CannotShrink):
+        plan_encode(media, 10_000_000)
+
+
+async def test_a_file_that_already_fits_is_left_alone(tmp_path: Path) -> None:
+    small = tmp_path / "small.mp4"
+    small.write_bytes(b"x" * 100)
+
+    assert await shrink_to_fit(str(small), 100) == str(small)
+
+
+@needs_ffmpeg
+async def test_a_video_too_large_is_re_encoded_to_fit(tmp_path: Path) -> None:
+    video = tmp_path / "video.mp4"
+    ffmpeg(
+        *("-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=30:duration=4"),
+        *("-f", "lavfi", "-i", "sine=duration=4"),
+        *("-c:v", "libx264", "-b:v", "4M", "-c:a", "aac", "-shortest", str(video)),
+    )
+    limit = 300_000
+    assert getsize(video) > limit
+
+    fitted = await shrink_to_fit(str(video), limit)
+
+    # VP9 and Opus in WebM, which Discord's iOS and desktop apps both play (AGENTS.md).
+    assert fitted.endswith(".fit.webm")
+    assert codecs(fitted) == ["opus", "vp9"]
+    assert getsize(fitted) <= limit
+    media = await probe(fitted)
+    assert (media.has_video, media.has_audio) == (True, True)
+    assert media.duration == pytest.approx(4, abs=0.5)
+
+
+@needs_ffmpeg
+async def test_sound_too_large_is_re_encoded_to_fit(tmp_path: Path) -> None:
+    sound = tmp_path / "sound.wav"
+    ffmpeg("-f", "lavfi", "-i", "sine=duration=10", str(sound))
+    limit = 100_000
+    assert getsize(sound) > limit
+
+    fitted = await shrink_to_fit(str(sound), limit)
+
+    assert fitted.endswith(".fit.m4a")
+    assert getsize(fitted) <= limit
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize(
+    "contents",
+    [
+        "not a video at all\n" * 100,
+        # A playlist can name any file the bot can read, so ffmpeg is never given one to follow.
+        "#EXTM3U\n#EXT-X-TARGETDURATION:5\n#EXTINF:5,\nfile:///etc/passwd\n#EXT-X-ENDLIST\n",
+    ],
+)
+async def test_what_is_not_a_plain_media_file_is_refused(
+    tmp_path: Path, contents: str
+) -> None:
+    downloaded = tmp_path / "download.mp4"
+    downloaded.write_text(contents)
+
+    with pytest.raises(CannotShrink):
+        await shrink_to_fit(str(downloaded), 10)

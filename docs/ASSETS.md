@@ -1,6 +1,6 @@
 # Listing assets
 
-PepperCord's listings on [top.gg](https://top.gg/bot/839264035756310589) and [discordbotlist](https://discordbotlist.com/bots/peppercord), and where their text lives in this repository. Only the primary instance is listed, as Parker determined.
+PepperCord's listing on [top.gg](https://top.gg/bot/839264035756310589), and where its text lives in this repository. Only the primary instance is listed, as Parker determined.
 
 ## Layout
 
@@ -14,14 +14,15 @@ assets/
 
 ## Other fields
 
-| Field      | top.gg                                       | discordbotlist                                  |
-| ---------- | -------------------------------------------- | ----------------------------------------------- |
-| Prefix     | `?`                                          | `?`                                             |
-| Categories | Gaming, Moderation, Slash Commands, Utility  | Moderation, Meme, Utility, Multipurpose, Fun, Games |
+| Field      | top.gg                                      |
+| ---------- | ------------------------------------------- |
+| Prefix     | `?`                                         |
+| Categories | Gaming, Moderation, Slash Commands, Utility |
 
 ## Rules
 
 As Parker determined:
 
-- **No music or downloads.** The listings offer what compliant mode does, which has neither.
+- **No music or downloads.** The listing offers what compliant mode does, which has neither.
 - **Minigames are only called `Minigames`.** None is named.
+- **Nothing on `discordbotlist.com`,** which is paid for every slot.

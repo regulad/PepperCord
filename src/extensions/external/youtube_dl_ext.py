@@ -17,7 +17,7 @@ from discord.ext.commands import (
 
 from utils.bots.bot import CustomBot
 from utils.bots.context import CustomContext
-from utils.sources.common import YTDLOptionsType
+from utils.sources.common import YTDLOptionsType, with_ytdl_cookies
 from utils.sources.ytdl import YTDLInfo
 from utils.validators import str_is_url
 
@@ -89,7 +89,7 @@ class YoutubeDLCog(Cog, name="YoutubeDL"):
         """Download a video using YoutubeDL."""
 
         async with ctx.typing():
-            ytdl_params = dict(YTDL_DOWNLOAD_FORMAT_INITIAL_OPTIONS)
+            ytdl_params = with_ytdl_cookies(YTDL_DOWNLOAD_FORMAT_INITIAL_OPTIONS)
 
             filesize_max_bytes = cast(
                 Guild, ctx.guild

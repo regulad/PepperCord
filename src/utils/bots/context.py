@@ -3,8 +3,7 @@ from contextlib import ExitStack
 from typing import Dict, Any, Literal, cast, TYPE_CHECKING, Coroutine, overload
 
 import sentry_sdk
-from sentry_sdk.consts import SPANSTATUS
-from sentry_sdk.tracing import Span
+from sentry_sdk.traces import Span, SpanStatus
 from discord import (
     Message,
     HTTPException,
@@ -83,7 +82,8 @@ class CustomContext(Context["CustomBot"]):
     def __init__(self, **kwargs: Any):  # TODO(#152): fix passthrough kwargs
         self._custom_state: Dict[str, Any] = {}
         self.send_handler: SendHandler = _DefaultSendHandler(self)
-        # A NoOpSpan rather than a Transaction when tracing is off, so typed as their common base.
+        # The command's segment span. A NoOpSpan when tracing is off or the command isn't sampled, so typed as their
+        # common base.
         self.sentry_transaction: Span | None = None
         self._sentry_scopes = ExitStack()
         super().__init__(**kwargs)
@@ -116,11 +116,14 @@ class CustomContext(Context["CustomBot"]):
         scope = self._sentry_scopes.enter_context(sentry_sdk.isolation_scope())
         scope.set_user({"id": str(self.author.id)})
         for key, value in self.sentry_tags.items():
+            # Errors read tags. Spans and logs read attributes.
             scope.set_tag(key, value)
+            scope.set_attribute(key, value)
 
         self.sentry_transaction = self._sentry_scopes.enter_context(
-            sentry_sdk.start_transaction(
-                op="discord.command", name=self.command.qualified_name
+            sentry_sdk.start_span(
+                name=self.command.qualified_name,
+                attributes={"sentry.op": "discord.command"},
             )
         )
 
@@ -130,11 +133,14 @@ class CustomContext(Context["CustomBot"]):
 
         Safe to call more than once: a failed prefix command reaches both after_invoke and command_error.
         """
-        if self.sentry_transaction is None or self.sentry_transaction.timestamp:
+        if (
+            self.sentry_transaction is None
+            or self.sentry_transaction.end_timestamp is not None
+        ):
             return
 
-        self.sentry_transaction.set_status(
-            SPANSTATUS.INTERNAL_ERROR if self.command_failed else SPANSTATUS.OK
+        self.sentry_transaction.status = (
+            SpanStatus.ERROR if self.command_failed else SpanStatus.OK
         )
         self._sentry_scopes.close()
 
@@ -143,7 +149,10 @@ class CustomContext(Context["CustomBot"]):
         contexts: dict[str, dict[str, Any]] = {}
         if self.sentry_transaction is not None:
             # A prefix command's error handlers run after its transaction has closed, so link the trace explicitly.
-            contexts["trace"] = self.sentry_transaction.get_trace_context()
+            contexts["trace"] = {
+                "trace_id": self.sentry_transaction.trace_id,
+                "span_id": self.sentry_transaction.span_id,
+            }
 
         return sentry_sdk.capture_exception(
             error,

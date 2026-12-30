@@ -113,7 +113,7 @@ Pull requests (Dependabot's) must pass `lint`, `type`, `test`, `image (linux/amd
 
 ### yt-dlp cookies
 
-- Only `/download` reads the cookie file, `PEPPERCORD_YTDL_COOKIES`, through `with_ytdl_cookies`. The music cog's downloaders ask as no one. Make `/download`'s `YoutubeDL` with `ytdl_session`, never directly.
+- Only `/download` reads the cookie file, `PEPPERCORD_YTDL_COOKIES`, through `with_ytdl_cookies`, as Parker determined: it is the one command that needs it, and a `YoutubeDL` that saves cookies holds the lock for as long as its download runs, so anything else using the file would wait on it. The music cog's downloaders ask as no one. Make `/download`'s `YoutubeDL` with `ytdl_session`, never directly.
 - yt-dlp reads the file when a `YoutubeDL` is made and rewrites all of it only when it closes. `ytdl_session` closes the instance when its block ends. From before the instance is made until after it closes, it holds an in-process lock and a kernel `flock` on `<cookiefile>.lock`. The in-process lock isn't reentrant, so never open a session inside another.
 - Nothing else takes those locks, Syncthing and yt-dlp runs elsewhere included, so the file can still be rewritten between a session's start and its close.
 

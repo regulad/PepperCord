@@ -11,7 +11,8 @@ logger = logging.getLogger(__name__)
 
 YTDLOptionsType = frozendict[str, str | bool]
 
-# A Netscape-format cookie file for yt-dlp, which is how it asks as a logged-in account.
+# A Netscape-format cookie file for yt-dlp, which is how it asks as a logged-in account. Only the /download command reads
+# it: the music cog's downloaders ask as no one, so a limited or banned account costs them nothing.
 YTDL_COOKIES_VARIABLE = "PEPPERCORD_YTDL_COOKIES"
 
 YTDL_AUDIO_FORMAT_INITIAL_OPTIONS: YTDLOptionsType = frozendict(
@@ -40,8 +41,8 @@ def ytdl_cookie_file() -> str | None:
 
     With it, yt-dlp asks as the account the cookies belong to, which some sites require before they show even a public
     post. The file is checked once. One that is missing, or isn't a Netscape-format cookie file, is reported and then
-    ignored: a bad file costs the cookies, not every download and the music cog, which builds its downloader when it
-    loads. Only the error's type is logged, because its message can quote a line of the file.
+    ignored: a bad file costs the cookies, not every download. Only the error's type is logged, because its message can
+    quote a line of the file.
     """
     path = os.environ.get(YTDL_COOKIES_VARIABLE)
     if not path:

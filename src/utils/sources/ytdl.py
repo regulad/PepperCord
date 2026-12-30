@@ -34,7 +34,7 @@ STREAM_SOURCE_EXPIRATION_TIMEDELTA = timedelta(minutes=1)
 
 
 def default_file_downloader_factory(tempdir: str | None) -> YoutubeDL:
-    ytdl_params = with_ytdl_cookies(YTDL_AUDIO_FORMAT_INITIAL_OPTIONS)
+    ytdl_params = dict(YTDL_AUDIO_FORMAT_INITIAL_OPTIONS)
     if tempdir is not None:
         ytdl_params["outtmpl"] = tempdir + sep + cast(str, ytdl_params["outtmpl"])
     return YoutubeDL(params=ytdl_params)

@@ -14,7 +14,7 @@ from yt_dlp import YoutubeDL
 
 from extensions.audio.control import QueueMenuSource, AudioSourceMenu
 from utils.checks.audio import check_voice_client_predicate
-from utils.sources.common import YTDL_AUDIO_FORMAT_INITIAL_OPTIONS, with_ytdl_cookies
+from utils.sources.common import YTDL_AUDIO_FORMAT_INITIAL_OPTIONS
 from utils.sources.ytdl import YTDLInfo, YTDLSource
 from utils.validators import str_is_url
 
@@ -37,9 +37,7 @@ class Music(Cog):
 
     def __init__(self, bot: CustomBot) -> None:
         self.bot = bot
-        self._file_downloader = YoutubeDL(
-            with_ytdl_cookies(YTDL_AUDIO_FORMAT_INITIAL_OPTIONS)
-        )
+        self._file_downloader = YoutubeDL(dict(YTDL_AUDIO_FORMAT_INITIAL_OPTIONS))
         self._info_checker = too_long_to_download_checker
 
     async def cog_check(self, ctx: CustomContext) -> bool:  # type: ignore[override]

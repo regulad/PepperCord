@@ -111,6 +111,12 @@ Pull requests (Dependabot's) must pass `lint`, `type`, `test`, `image (linux/amd
 
 - Tracks up to 90 minutes download before they play, because the older stream-only player sometimes dropped streams a few minutes in. Longer tracks and livestreams stream, a path untested since 8a12308; [#151](https://github.com/regulad/PepperCord/issues/151) tracks it.
 
+### yt-dlp cookies
+
+- Only `/download` reads the cookie file, `PEPPERCORD_YTDL_COOKIES`, through `with_ytdl_cookies`. The music cog's downloaders ask as no one. Make `/download`'s `YoutubeDL` with `ytdl_session`, never directly.
+- yt-dlp reads the file when a `YoutubeDL` is made and rewrites all of it only when it closes. `ytdl_session` closes the instance when its block ends. From before the instance is made until after it closes, it holds an in-process lock and a kernel `flock` on `<cookiefile>.lock`. The in-process lock isn't reentrant, so never open a session inside another.
+- Nothing else takes those locks, Syncthing and yt-dlp runs elsewhere included, so the file can still be rewritten between a session's start and its close.
+
 ### Archipelago
 
 - Never request archipelago.gg's `/room/<id>`: opening a room's page starts a sleeping room again, so the bot would keep every room it follows hosted. `utils/archipelago.py` reads only `/api/...` and `/sphere_tracker/...`, and `test_client_never_opens_a_rooms_page` checks it.

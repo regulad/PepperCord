@@ -1,1 +1,2 @@
-* text=auto
+# Every text file is LF in the index and in every working tree, whatever the platform's default line ending is.
+* text=auto eol=lf

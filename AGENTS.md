@@ -4,16 +4,22 @@ Read this before changing anything here. PepperCord is a discord.py bot; Parker 
 
 ## What runs where
 
-- **Bot:** discord.py 2.7.1 with hybrid commands. Every module under `src/extensions/` that defines `setup()` loads at startup; shared code lives in `src/utils/`.
+- **Bot:** discord.py 2.7.1 with hybrid commands. Every module under `src/extensions/` that defines `setup()` loads at startup, except what compliant mode leaves out; shared code lives in `src/utils/`.
 - **Runtime:** Python 3.15 from python-build-standalone (the tail-calling interpreter, JIT off), installed by uv in the `Dockerfile`. Images are built for amd64 and arm64; amd64 requires x86-64-v3, and the entrypoint's `require-x86-64-v3` guard refuses to start without it. The image holds only `src/`, `resources/` and the dependencies.
 - **Data:** MongoDB alone, through pymongo's async client: collections `user` and `guild`, keyed by Discord IDs. There is no cache database; the unused Redis client was removed in 2b8025b.
 - **Production:** two bots run the same image, each with its own data: PepperCord (`839264035756310589`) on host `peppercord` and its mirror CordPepperer (`890394048228122715`) on `cordpepperer`. podman-compose runs them from the compose file in [`regulad/homelab`](https://github.com/regulad/homelab/blob/master/ansible-generated/files/shared/peppercord/docker-compose.yml), which owns the compose file, both `.env` files, the MongoDB version and the hosts.
 - **Never edit `regulad/homelab` from here.** When a change here needs one there (a new or removed environment variable, a database change), say so and leave it to Parker or a homelab session. Order matters: the deployed image must stop needing something before homelab removes it, and must tolerate its absence before homelab stops providing it.
 - **Observability:** Sentry, org `regulad`, project `peppercord`. The DSN is not a secret and defaults in `src/utils/reporting.py`; `PEPPERCORD_SENTRY_DSN` overrides it and an empty value disables reporting. Events carry only user and guild IDs, plus a `bot_id` tag naming the bot. `GET :8080/health` returns 200 with `"status": "ok"` only when the Discord gateway is up and a MongoDB read, upsert and re-read succeed.
 
+## Compliant mode
+
+- `PEPPERCORD_COMPLIANT`, set to anything but `0`, turns on compliant mode (`src/utils/compliance.py`). As Parker determined, it is for strict compliance with Discord's Terms of Service, and is intended for the primary instance, PepperCord (`839264035756310589`). In it, the music and download extensions don't load.
+- As Parker determined, features that aren't compliant may be developed, so long as each one properly qualifies itself as needing compliant mode off, by joining `DISABLED_EXTENSIONS` or checking `is_compliant`.
+
 ## Promotion
 
-- When advertising or soliciting for PepperCord, the pitch is the instances Parker hosts, not the code. As Parker determined, the code is free software, as with his website, but it is a bonus for people who want to adopt parts of its flows, not a self-hostable solution to advertise.
+- When advertising or soliciting for PepperCord, the pitch is the instance Parker hosts, not the code. As Parker determined, only the primary instance, PepperCord (`839264035756310589`), is advertised, never its mirror CordPepperer (`890394048228122715`).
+- As Parker determined, the code is free software, as with his website, but it is a bonus for people who want to adopt parts of its flows, not a self-hostable solution to advertise.
 
 ## Workflow
 

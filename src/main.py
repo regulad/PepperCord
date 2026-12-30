@@ -17,6 +17,7 @@ from pymongo import AsyncMongoClient
 
 from utils import misc
 from utils.bots.bot import CustomBot
+from utils.compliance import disabled_extensions
 from utils.database import PCInternalDocument
 from utils.reporting import init_sentry
 from utils.version import get_version
@@ -92,8 +93,13 @@ async def async_main() -> None:
                 logger.debug(f"Loaded extension {ext}")
 
         logger.info("Loading extensions...")
+        disabled = disabled_extensions(config_source)
+        if disabled:
+            logger.info(f"Compliant mode: not loading {', '.join(sorted(disabled))}")
         extension_coros = [
-            load_with_safety(ext) for ext in misc.get_python_modules("extensions")
+            load_with_safety(ext)
+            for ext in misc.get_python_modules("extensions")
+            if ext not in disabled
         ]
         extension_coros.append(load_with_safety("jishaku"))
 

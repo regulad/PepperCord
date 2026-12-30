@@ -12,10 +12,12 @@ name: Dependabot auto-merge
 # - pre-commit hook updates, since none of the hook projects promises SemVer, so a minor or patch release may still
 #   change what a hook does. Black is the exception: its stability policy keeps formatting unchanged within a calendar
 #   year, and only a year's first release may change it, which Dependabot reads as a major (YY.M.N) and holds anyway.
-#   So a PR whose only dependency is Black's hook merges; one that also bumps another hook waits;
+#   So a PR whose only dependency is Black's hook gets auto-merge; one that also bumps another hook waits. pyproject.toml
+#   pins Black too, so CI's pins-in-sync hook fails that PR, and it merges once a person moves both;
 # - any update that touches a dependency some group in dependabot.yml excludes by name: today the python group's
-#   exclude-patterns, discord.py and the dependencies installed from git. The whole PR waits, so a grouped security
-#   update that also bumps discord.py holds the other fixes in it until a person merges it.
+#   exclude-patterns, discord.py, the dependencies installed from git and those whose version is written in a second
+#   place. The whole PR waits, so a grouped security update that also bumps discord.py holds the other fixes in it until
+#   a person merges it.
 #
 # The held names are read from dependabot.yml on the PR's base rather than repeated here. Dependabot matches group
 # patterns after normalizing names, so the match below compares names lowercased, with each run of "-", "_" and "." as

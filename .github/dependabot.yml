@@ -5,9 +5,10 @@
 # Each ecosystem gets one PR a week grouping its minor and patch updates. workflows/dependabot-auto-merge.yml has GitHub
 # merge every minor and patch update once CI passes, security updates included, and a merge to main deploys. GitHub
 # Actions updates, major updates, and any PR that touches a dependency the python group's exclude-patterns names
-# (discord.py and the dependencies installed from git) wait for a person: the workflow reads those names from here. So
-# do pre-commit hook updates, whose projects promise no SemVer, except a PR that updates Black's hook alone: Black keeps
-# formatting stable within a calendar year, and its year's first release comes as a major, which waits.
+# (discord.py, the dependencies installed from git, and those whose version is written in a second place) wait for a
+# person: the workflow reads those names from here. So do pre-commit hook updates, whose projects promise no SemVer,
+# except a PR that updates Black's hook alone: Black keeps formatting stable within a calendar year, and its year's first
+# release comes as a major, which waits. The pins-in-sync hook fails that PR until pyproject.toml's pin moves with it.
 #
 # The cooldown holds each release back until it is two weeks old, so nothing ships while it's days old.
 version: 2
@@ -35,6 +36,16 @@ updates:
           - "aioespn"
           - "aiosplatoon2ink"
           - "aiosplatoon3ink"
+          # Written in a second place that a pip update doesn't change, so that pins-in-sync (.github/tools/check_pins.py)
+          # would fail the whole group: a hook in .pre-commit-config.yaml, stubs and their library, or the server the
+          # Dockerfile builds for a plugin. Each gets its own PR, for a person to move both.
+          - "black"
+          - "poetry"
+          - "aiofiles"
+          - "types-aiofiles"
+          - "pytz"
+          - "types-pytz"
+          - "bgutil-ytdlp-pot-provider"
 
   # Dockerfile: uv and deno. The Debian base follows trixie's tag, which the weekly rebuild in docker-publish.yml refreshes.
   - package-ecosystem: "docker"
@@ -63,7 +74,8 @@ updates:
       actions:
         update-types: ["minor", "patch"]
 
-  # .pre-commit-config.yaml. black's and Poetry's hooks are also pinned in pyproject.toml, which the pip updates bump.
+  # .pre-commit-config.yaml. black's and Poetry's hooks are also pinned in pyproject.toml, and pins-in-sync holds the two
+  # equal.
   - package-ecosystem: "pre-commit"
     directory: "/"
     schedule:

@@ -17,11 +17,9 @@ from discord.ext.commands import (
 
 from utils.bots.bot import CustomBot
 from utils.bots.context import CustomContext
-from utils.sources.common import YTDLOptionsType, with_ytdl_cookies
+from utils.sources.common import YTDLOptionsType, with_ytdl_cookies, ytdl_session
 from utils.sources.ytdl import YTDLInfo
 from utils.validators import str_is_url
-
-from yt_dlp import YoutubeDL
 
 
 class MiscHTTPException(HTTPException):
@@ -113,32 +111,32 @@ class YoutubeDLCog(Cog, name="YoutubeDL"):
                     tempdir + sep + cast(str, ytdl_params["outtmpl"])
                 )
 
-                ytdl = YoutubeDL(params=ytdl_params)
-
                 url: str
                 if str_is_url(query):
                     url = query
                 else:
                     url = f"ytsearch:{query}"
 
-                try:
-                    info_dict: YTDLInfo = await ctx.bot.loop.run_in_executor(
-                        None, partial(ytdl.extract_info, url)
-                    )
-                except Exception as e:
-                    if (
-                        hasattr(e, "msg")
-                        and isinstance(e.msg, str)
-                        and "Requested format" in e.msg
-                    ):
-                        e.msg += (
-                            "\n\n"
-                            "NOTE: This can also occur if PepperCord couldn't find a file small enough to send in "
-                            "your server with respect to the maximum file size. Boosting your server could mitigate"
-                            "this error in the future."
+                # Closed, and its cookies saved, before the files are sent, so the cookie lock isn't held while uploading.
+                async with ytdl_session(ytdl_params) as ytdl:
+                    try:
+                        info_dict: YTDLInfo = await ctx.bot.loop.run_in_executor(
+                            None, partial(ytdl.extract_info, url)
                         )
+                    except Exception as e:
+                        if (
+                            hasattr(e, "msg")
+                            and isinstance(e.msg, str)
+                            and "Requested format" in e.msg
+                        ):
+                            e.msg += (
+                                "\n\n"
+                                "NOTE: This can also occur if PepperCord couldn't find a file small enough to send in "
+                                "your server with respect to the maximum file size. Boosting your server could mitigate"
+                                "this error in the future."
+                            )
 
-                    raise
+                        raise
 
                 # No check for an oversize file should be required, since YTDL won't fetch one.
 

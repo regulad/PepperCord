@@ -1,9 +1,15 @@
 import logging
 import os
+from asyncio import Lock, get_running_loop, sleep
+from collections.abc import AsyncGenerator, Mapping
+from contextlib import AsyncExitStack, asynccontextmanager
 from functools import cache
+from time import monotonic
 from typing import TypeVar
 from discord import AudioSource, abc, PCMVolumeTransformer
+from yt_dlp import YoutubeDL
 from yt_dlp.cookies import YoutubeDLCookieJar
+from yt_dlp.utils import locked_file
 
 from utils.audio import EnhancedSource
 
@@ -66,6 +72,114 @@ def with_ytdl_cookies(options: YTDLOptionsType) -> dict[str, str | bool]:
     return params
 
 
+# The locks over the cookie file, held by each YoutubeDL that reads it from the moment it is made until it is closed.
+# yt-dlp reads the file when it is made and rewrites all of it when it is closed, so two instances alive together would
+# each overwrite the other's cookies with the ones it began with. Two locks keep them one after another:
+#   - _ytdl_cookie_lock queues this process's coroutines in order, so that they don't all poll the kernel's.
+#   - The kernel's: an exclusive flock (LockFileEx on Windows), through yt-dlp's own locked_file, on a file beside the
+#     cookie file, so that every process that takes it waits its turn, such as another replica on a shared volume. It is
+#     a file of its own and not the cookie file because NFS makes flock a byte-range lock that closing any descriptor of
+#     the same file drops, and yt-dlp opens and closes the cookie file itself while an instance holds the lock.
+# Neither holds back what doesn't take them, such as Syncthing delivering a newer file or a yt-dlp run elsewhere
+# between an instance's start and its close.
+_ytdl_cookie_lock = Lock()
+
+# How long a session waits for another process's hold on the cookie file before it gives up, and how often it asks.
+YTDL_COOKIE_LOCK_TIMEOUT = 300.0
+YTDL_COOKIE_LOCK_POLL = 0.1
+
+_kernel_lock_warned = False
+
+
+def ytdl_cookie_lock_path(cookie_file: str) -> str:
+    """The file whose kernel lock orders the processes that use COOKIE_FILE."""
+    return cookie_file + ".lock"
+
+
+def _try_kernel_lock(path: str) -> locked_file | None:
+    """The file at PATH locked exclusively, or None while someone else holds it. Blocking: run it off the event loop."""
+    holder = locked_file(path, "a", block=False)
+    try:
+        holder.open()
+    except BlockingIOError:
+        return None
+    return holder
+
+
+@asynccontextmanager
+async def _kernel_lock(cookie_file: str) -> AsyncGenerator[None]:
+    """
+    Hold the kernel's lock over COOKIE_FILE until the block ends, waiting up to YTDL_COOKIE_LOCK_TIMEOUT for it.
+
+    A lock that can't be made at all, such as one on a read-only mount or a share that has no locks, is reported once and
+    skipped: the in-process lock still orders this process's instances. Only the error's type is logged.
+    """
+    global _kernel_lock_warned
+    loop = get_running_loop()
+    path = ytdl_cookie_lock_path(cookie_file)
+    deadline = monotonic() + YTDL_COOKIE_LOCK_TIMEOUT
+    holder: locked_file | None = None
+    try:
+        while holder is None:
+            holder = await loop.run_in_executor(None, _try_kernel_lock, path)
+            if holder is None:
+                if monotonic() >= deadline:
+                    raise TimeoutError(
+                        f"Another process kept {path} locked for {YTDL_COOKIE_LOCK_TIMEOUT:.0f} seconds."
+                    )
+                await sleep(YTDL_COOKIE_LOCK_POLL)
+    except TimeoutError:
+        raise
+    except OSError as error:
+        if not _kernel_lock_warned:
+            _kernel_lock_warned = True
+            logger.warning(
+                f"Not locking {path} ({type(error).__name__}): this process's instances still take turns."
+            )
+    try:
+        yield
+    finally:
+        if holder is not None:
+            await loop.run_in_executor(None, holder.close)
+
+
+@asynccontextmanager
+async def ytdl_session(params: Mapping[str, str | bool]) -> AsyncGenerator[YoutubeDL]:
+    """
+    A YoutubeDL made from PARAMS, and closed when the block ends.
+
+    Closing is when yt-dlp writes the cookies it learned back to the file, so an instance that reads one (PARAMS has
+    `cookiefile`, as `with_ytdl_cookies` sets it) takes both locks above before it is made, waiting its turn without
+    blocking the event loop, so that it reads what the last instance saved, and gives them up after the close. The
+    in-process lock isn't reentrant: never open a session inside another, or the inner one waits for the outer forever.
+    """
+    cookie_file = params.get("cookiefile")
+    async with AsyncExitStack() as locks:
+        if isinstance(cookie_file, str):
+            await locks.enter_async_context(_ytdl_cookie_lock)
+            await locks.enter_async_context(_kernel_lock(cookie_file))
+        ytdl = YoutubeDL(dict(params))
+        try:
+            yield ytdl
+        finally:
+            await _close_ytdl(ytdl)
+
+
+async def _close_ytdl(ytdl: YoutubeDL) -> None:
+    """
+    Close YTDL off the event loop, since that writes its cookies.
+
+    A file that can't be written is reported and not raised: the work it belonged to has finished or failed on its own
+    terms. Only the error's type is logged, because its message can quote the file.
+    """
+    try:
+        await get_running_loop().run_in_executor(None, ytdl.close)
+    except OSError as error:
+        logger.warning(
+            f"Couldn't save yt-dlp's cookies to {ytdl.params.get('cookiefile')} ({type(error).__name__})."
+        )
+
+
 S = TypeVar("S", bound="AudioSource")
 
 
@@ -87,4 +201,6 @@ __all__: list[str] = [
     "EnhancedPCMVolumeTransformer",
     "with_ytdl_cookies",
     "ytdl_cookie_file",
+    "ytdl_cookie_lock_path",
+    "ytdl_session",
 ]

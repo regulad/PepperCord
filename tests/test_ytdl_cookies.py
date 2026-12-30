@@ -74,10 +74,35 @@ def test_the_home_directory_can_be_written_as_a_tilde(
     assert Path(cookie_file) == tmp_path / "cookies.txt"
 
 
+async def test_a_missing_cookie_file_is_created_when_yt_dlp_writes_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cookies = tmp_path / "cookies.txt"
+    monkeypatch.setenv(YTDL_COOKIES_VARIABLE, str(cookies))
+    params = with_ytdl_cookies(YTDL_AUDIO_FORMAT_INITIAL_OPTIONS)
+    assert params["cookiefile"] == str(cookies)
+
+    async with ytdl_session(params) as ytdl:
+        ytdl.cookiejar.set_cookie(a_cookie("rotated", "made-up-newer-value"))
+        assert not cookies.exists()
+
+    assert "rotated" in cookies.read_text()
+
+
+def test_a_cookie_file_in_a_folder_that_is_missing_is_ignored_and_reported(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    monkeypatch.setenv(YTDL_COOKIES_VARIABLE, str(tmp_path / "no-such" / "c.txt"))
+
+    assert ytdl_cookie_file() is None
+    assert YTDL_COOKIES_VARIABLE in caplog.text
+
+
 @pytest.mark.parametrize(
     "contents",
     [
-        None,  # no file at all
         '[{"name": "session", "value": "not-a-real-value"}]',  # an extension's JSON export
         "this is not a cookie file\n",
     ],
@@ -86,16 +111,16 @@ def test_a_bad_cookie_file_is_ignored_and_reported_without_quoting_it(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
-    contents: str | None,
+    contents: str,
 ) -> None:
     cookies = tmp_path / "cookies.txt"
-    if contents is not None:
-        cookies.write_text(contents)
+    cookies.write_text(contents)
     monkeypatch.setenv(YTDL_COOKIES_VARIABLE, str(cookies))
 
     params = with_ytdl_cookies(YTDL_AUDIO_FORMAT_INITIAL_OPTIONS)
 
     assert "cookiefile" not in params
+    assert cookies.read_text() == contents  # and so is never written over
     assert YTDL_COOKIES_VARIABLE in caplog.text
     assert "not-a-real-value" not in caplog.text
 

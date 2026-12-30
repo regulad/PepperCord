@@ -46,9 +46,10 @@ def ytdl_cookie_file() -> str | None:
     The cookie file PEPPERCORD_YTDL_COOKIES names, or None when it is unset or can't be used.
 
     With it, yt-dlp asks as the account the cookies belong to, which some sites require before they show even a public
-    post. The file is checked once. One that is missing, or isn't a Netscape-format cookie file, is reported and then
-    ignored: a bad file costs the cookies, not every download. Only the error's type is logged, because its message can
-    quote a line of the file.
+    post. The file is checked once. One that doesn't exist yet, in a folder that does, is used all the same: yt-dlp
+    creates it when it writes the cookies back. One that isn't a Netscape-format cookie file is reported and then
+    ignored, so that yt-dlp never writes over it: a bad file costs the cookies, not every download. Only the error's
+    type is logged, because its message can quote a line of the file.
     """
     path = os.environ.get(YTDL_COOKIES_VARIABLE)
     if not path:
@@ -56,6 +57,14 @@ def ytdl_cookie_file() -> str | None:
     path = os.path.expanduser(path)  # ~/.local/state/yt-dlp is the same on every OS
     try:
         YoutubeDLCookieJar(path).load(ignore_discard=True, ignore_expires=True)
+    except FileNotFoundError:
+        if os.path.isdir(os.path.dirname(path) or os.curdir):
+            logger.info(f"{path} doesn't exist yet: yt-dlp will create it.")
+            return path
+        logger.warning(
+            f"Ignoring {YTDL_COOKIES_VARIABLE}: the folder of {path} doesn't exist."
+        )
+        return None
     except OSError as error:  # http.cookiejar.LoadError is one
         logger.warning(
             f"Ignoring {YTDL_COOKIES_VARIABLE}: {path} can't be used as yt-dlp cookies ({type(error).__name__})."

@@ -159,11 +159,9 @@ class YoutubeDLCog(Cog, name="YoutubeDL"):
                     return
 
                 # yt-dlp can't always tell a file's size beforehand, and some sites serve video that iOS can't play, so what
-                # came out too large or unplayable is re-encoded here.
-                discord_files: list[File] = []
+                # came out too large or unplayable is re-encoded here. Each file goes in a message of its own, so that no
+                # message carries more than one file's size.
                 problems: list[str] = []
-                shrunk = False
-                converted = False
                 for file in downloaded:
                     path = tempdir + sep + file
                     too_large = getsize(path) > filesize_max_bytes
@@ -172,30 +170,27 @@ class YoutubeDLCog(Cog, name="YoutubeDL"):
                     except CannotShrink as problem:
                         problems.append(str(problem))
                         continue
-                    shrunk = shrunk or (too_large and fitted != path)
-                    converted = converted or (not too_large and fitted != path)
-                    name = splitext(file)[0] + splitext(fitted)[1]
-                    discord_files.append(File(fp=fitted, filename=name))
 
-                if not discord_files:
+                    note = None
+                    if fitted != path:
+                        note = (
+                            "Re-encoded to fit this server's upload limit."
+                            if too_large
+                            else "Converted so it plays on phones too."
+                        )
+                    name = splitext(file)[0] + splitext(fitted)[1]
+                    attachment = File(fp=fitted, filename=name)
+                    try:
+                        await ctx.send(note, file=attachment)
+                    finally:
+                        attachment.close()  # need to do this because it owns the fp
+
+                if len(problems) == len(downloaded):
                     await ctx.send(
                         f"That's over this server's upload limit, and {problems[0]}."
                     )
-                    return
-
-                notes: list[str] = []
-                if shrunk:
-                    notes.append("Re-encoded to fit this server's upload limit.")
-                if converted:
-                    notes.append("Converted so it plays on phones too.")
-                if problems:
-                    notes.append("Some files couldn't be made to fit.")
-
-                try:
-                    await ctx.send(" ".join(notes) or None, files=discord_files)
-                finally:
-                    for dfile in discord_files:
-                        dfile.close()  # need to do this because they own the fp
+                elif problems:
+                    await ctx.send("Some files couldn't be made to fit.")
 
 
 async def setup(bot: CustomBot) -> None:

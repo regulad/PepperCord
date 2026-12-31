@@ -19,12 +19,12 @@ repos:
       - id: detect-private-key
       - id: check-added-large-files
   - repo: https://github.com/hadolint/hadolint
-    rev: v2.15.1
+    rev: v2.16.1
     hooks:
       # The hook names its image without a tag, which means the newest release, so rev alone pins nothing.
       # pins-in-sync holds this tag equal to rev.
       - id: hadolint-docker
-        entry: ghcr.io/hadolint/hadolint:v2.15.1 hadolint
+        entry: ghcr.io/hadolint/hadolint:v2.16.1 hadolint
   - repo: https://github.com/psf/black
     rev: 26.12.0  # PINNED in Poetry
     hooks:

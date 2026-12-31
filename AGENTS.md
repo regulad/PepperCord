@@ -46,7 +46,7 @@ Run these before committing:
 poetry install --with dev,type --no-root   # once; needs Python 3.15.x
 poetry run black src
 poetry run mypy src tests                  # strict; CI runs it, pre-commit doesn't
-poetry run pre-commit run --all-files      # also runs on every commit
+poetry run pre-commit run --all-files      # also runs on every commit where pre-commit install has been run
 poetry run pytest                          # CI runs it, pre-commit doesn't
 ```
 
@@ -135,8 +135,9 @@ Pull requests (Dependabot's) must pass `lint`, `type`, `test`, `image (linux/amd
 
 ## Dependencies
 
-- Poetry is pinned in pyproject's dev group (`poetry = "2.5.1"`); the `Dockerfile` and CI install that version.
+- Poetry is pinned in pyproject's dev group; the `Dockerfile` and CI install that version.
 - discord.py is pinned exactly because PepperCord uses its internals, and git dependencies are pinned to commits. Dependabot's automatic groups exclude all of them.
+- Dependabot's groups also exclude every package whose version is written in a second place (`black`, `poetry`, `aiofiles`, `pytz`, their stubs and the PO token plugin). A PR that updates only Black's hook fails `pins-in-sync` until `pyproject.toml`'s pin moves with it.
 - `dependabot-auto-merge.yml` turns on GitHub's auto-merge for every minor and patch update, security updates included, with `DEPENDABOT_MERGE_TOKEN` (a PAT, so the merge's push triggers a deploy). GitHub Actions updates, which Parker updates by hand, pre-commit hook updates other than a PR that updates Black's hook alone, and any PR that touches discord.py or a git dependency wait for a person, as do major updates. Dependabot runs weekly, with a two-week cooldown.
 - After adding or removing a dependency, `poetry lock` and check that only the intended packages changed in `poetry.lock`.
 

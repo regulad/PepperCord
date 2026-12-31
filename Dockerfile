@@ -180,7 +180,8 @@ ENV PATH="/app/.venv/bin:$PATH" \
   PEPPERCORD_GIT_SHA="${GIT_SHA}" \
   PEPPERCORD_POT_PROVIDER_HOME=/opt/pot-provider
 
-USER $USERNAME
+# By number, which a host can resolve without reading the image's /etc/passwd.
+USER $USER_UID
 
 # Health check endpoint. Not configurable; see src/extensions/utilities/health.py
 EXPOSE 8080

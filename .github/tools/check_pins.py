@@ -26,6 +26,10 @@ MUST_AGREE: dict[str, list[tuple[str, str]]] = {
         (PYPROJECT, r'^poetry = "([^"]+)"'),
         (PRE_COMMIT, r"python-poetry/poetry\s+rev: (\S+)"),
     ],
+    "hadolint and its image": [
+        (PRE_COMMIT, r"hadolint/hadolint\s+rev: (\S+)"),
+        (PRE_COMMIT, r"entry: ghcr\.io/hadolint/hadolint:(\S+)"),
+    ],
     # Stubs are versioned as the library they describe, then the stubs' own date.
     "aiofiles and its stubs": [
         (PYPROJECT, r'^aiofiles = "([^"]+)"'),

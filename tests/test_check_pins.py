@@ -43,6 +43,12 @@ def test_this_repository_agrees_with_itself() -> None:
     [
         (".pre-commit-config.yaml", r"(psf/black\s+rev: )\S+", r"\g<1>1.0.0", "Black"),
         ("pyproject.toml", r'(?m)^(poetry = )"[^"]+"', r'\g<1>"1.0.0"', "Poetry"),
+        (
+            ".pre-commit-config.yaml",
+            r"(hadolint/hadolint:)\S+",
+            r"\g<1>latest",
+            "hadolint",
+        ),
         ("pyproject.toml", r'(?m)^(pytz = )"[^"]+"', r'\g<1>"2000.1"', "pytz"),
         ("Dockerfile", r"(?m)^(ARG PYTHON_MINOR=).*$", r"\g<1>3.99", "Python"),
         (".github/workflows/ci.yml", r"mongo:\d+\.\d+", "mongo:1.0", "MongoDB"),

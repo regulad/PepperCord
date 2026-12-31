@@ -74,8 +74,8 @@ updates:
       actions:
         update-types: ["minor", "patch"]
 
-  # .pre-commit-config.yaml. black's and Poetry's hooks are also pinned in pyproject.toml, and pins-in-sync holds the two
-  # equal.
+  # .pre-commit-config.yaml. black's and Poetry's hooks are also pinned in pyproject.toml, and hadolint's image in its
+  # hook's entry. pins-in-sync holds each pair equal.
   - package-ecosystem: "pre-commit"
     directory: "/"
     schedule:

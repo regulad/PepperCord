@@ -1,6 +1,6 @@
 # PepperCord privacy policy
 
-*Effective 30 December 2026. Publisher: Parker Wahle, regulad@regulad.xyz.*
+*Effective 31 December 2026. Publisher: Parker Wahle, regulad@regulad.xyz.*
 
 <!-- LTeX: dictionary+=gg -->
 

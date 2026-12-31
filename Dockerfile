@@ -129,7 +129,7 @@ RUN --mount=type=cache,target=/var/cache/buildkit/pip \
 
 FROM base AS runtime
 LABEL name="peppercord" \
-  version="2026.12.30" \
+  version="2026.12.31" \
   maintainer="Parker Wahle <regulad@regulad.xyz>"
 
 # DL3064 matches the word USERNAME, but this is the container's Linux user, not a credential.
@@ -176,7 +176,7 @@ COPY resources/ resources/
 ARG GIT_SHA
 ENV PATH="/app/.venv/bin:$PATH" \
   PYTHONOPTIMIZE=1 \
-  PEPPERCORD_DOCKER_VERSION="2026.12.30" \
+  PEPPERCORD_DOCKER_VERSION="2026.12.31" \
   PEPPERCORD_GIT_SHA="${GIT_SHA}" \
   PEPPERCORD_POT_PROVIDER_HOME=/opt/pot-provider
 
